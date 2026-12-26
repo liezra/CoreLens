@@ -27,8 +27,7 @@ class _CpuPageState extends State<CpuPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final p = CorePalette.of(context);
-    final bottom = MediaQuery.paddingOf(context).bottom + 112;
+    final bottom = MediaQuery.paddingOf(context).bottom + 100;
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
@@ -41,11 +40,7 @@ class _CpuPageState extends State<CpuPage>
             parent: AlwaysScrollableScrollPhysics(),
           ),
           children: <Widget>[
-            const PageHeading(
-              eyebrow: 'PROCESSOR',
-              title: '处理器',
-              subtitle: '实时追踪每个核心的频率与占用，点按核心可查看更详细的硬件与调频信息。',
-            ),
+            const PageHeading(eyebrow: 'PROCESSOR', title: '处理器'),
             const SizedBox(height: 20),
             if (report != null && reportError != null) ...<Widget>[
               StaleNotice(
@@ -60,11 +55,8 @@ class _CpuPageState extends State<CpuPage>
                   message: reportError,
                   onRetry: widget.controller.retryReport,
                 )
-              else ...<Widget>[
-                const LoadingBlock(label: '正在读取处理器信息…', lines: 2),
-                const SizedBox(height: 14),
-                const LoadingBlock(label: '正在等待首次采样…', lines: 1),
-              ]
+              else
+                const LoadingBlock(label: '正在读取处理器信息…', lines: 2)
             else ...<Widget>[
               Reveal.staggered(
                 0,
@@ -96,14 +88,6 @@ class _CpuPageState extends State<CpuPage>
                         trailing: snapshot == null
                             ? '等待采样'
                             : '${snapshot.onlineCores} 在线 · ${cores.length} 核心',
-                      ),
-                      const SizedBox(height: 5),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          '点按任意核心，查看最高/最低频率、调频器与 CPU Part。',
-                          style: CoreType.caption(p),
-                        ),
                       ),
                       const SizedBox(height: 12),
                       if (cores.isEmpty)
@@ -187,7 +171,11 @@ class _CpuHero extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('SYSTEM ON CHIP', style: CoreType.caption(p).copyWith(fontSize: 10.5, letterSpacing: 0.4)),
+                        Text(
+                          'SYSTEM ON CHIP',
+                          style: CoreType.caption(p)
+                              .copyWith(fontSize: 10.5, letterSpacing: 0.4),
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           cpu.modelLabel,
@@ -285,7 +273,7 @@ class _LivePulseCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                sampling ? '每 1.5 秒采样' : '采样已暂停',
+                sampling ? '实时' : '已暂停',
                 style: CoreType.caption(p).copyWith(fontSize: 11),
               ),
             ],
@@ -310,10 +298,7 @@ class _LivePulseCard extends StatelessWidget {
                     Text('最高活动频率', style: CoreType.label(p)),
                     const SizedBox(height: 4),
                     if (snapshot == null)
-                      Text(
-                        '采样中',
-                        style: CoreType.displayNumber(p, size: 24),
-                      )
+                      Text('采样中', style: CoreType.displayNumber(p, size: 24))
                     else
                       AnimatedValueText(
                         value: snapshot!.peakFreqKhz.toDouble(),
@@ -385,7 +370,8 @@ class _CoreRow extends StatelessWidget {
     final freq = live?.freqKhz ?? 0;
     final maxLabel = meta.maxFrequencyLabel;
     final gov = meta.governorLabel;
-    final subtitle = '${maxLabel == '—' ? '最高频率未知' : '最高 $maxLabel'}'
+    final subtitle =
+        '${maxLabel == '—' ? '最高频率未知' : '最高 $maxLabel'}'
         '${gov == '—' ? '' : ' · $gov'}';
     return GlassCard(
       blurSigma: 0,
@@ -493,7 +479,10 @@ class _CoreRow extends StatelessWidget {
                 ),
               const SizedBox(height: 3),
               if (live == null)
-                Text('等待采样', style: CoreType.caption(p).copyWith(fontSize: 10.8))
+                Text(
+                  '等待采样',
+                  style: CoreType.caption(p).copyWith(fontSize: 10.8),
+                )
               else if (offline)
                 Text('—', style: CoreType.caption(p).copyWith(fontSize: 10.8))
               else
@@ -544,9 +533,7 @@ List<CpuCoreMeta> _mergedCores(
   List<CpuCoreMeta> metas,
   CpuLiveSnapshot? snapshot,
 ) {
-  final map = <int, CpuCoreMeta>{
-    for (final meta in metas) meta.index: meta,
-  };
+  final map = <int, CpuCoreMeta>{for (final meta in metas) meta.index: meta};
   if (snapshot != null) {
     for (final live in snapshot.cores) {
       map.putIfAbsent(
@@ -567,12 +554,13 @@ List<CpuCoreMeta> _mergedCores(
 }
 
 Map<int, String> _clusterLabels(List<CpuCoreMeta> cores) {
-  final frequencies = cores
-      .map((core) => core.maxKhz)
-      .where((freq) => freq > 0)
-      .toSet()
-      .toList()
-    ..sort((a, b) => b.compareTo(a));
+  final frequencies =
+      cores
+          .map((core) => core.maxKhz)
+          .where((freq) => freq > 0)
+          .toSet()
+          .toList()
+        ..sort((a, b) => b.compareTo(a));
   if (frequencies.length < 2) return const <int, String>{};
 
   final labels = <int, String>{};

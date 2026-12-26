@@ -30,7 +30,6 @@ class GlassSearchField extends StatelessWidget {
     final p = CorePalette.of(context);
     return GlassCard(
       radius: 22,
-      blurSigma: 18,
       padding: EdgeInsets.zero,
       child: SizedBox(
         height: 52,
@@ -118,7 +117,6 @@ class SearchLauncher extends StatelessWidget {
     final p = CorePalette.of(context);
     return GlassCard(
       radius: 22,
-      blurSigma: 18,
       padding: EdgeInsets.zero,
       onTap: onTap,
       semanticLabel: hintText,

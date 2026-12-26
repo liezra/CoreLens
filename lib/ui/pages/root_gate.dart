@@ -26,6 +26,8 @@ class RootGate extends StatefulWidget {
 }
 
 class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
+  Widget? _grantedShell;
+
   @override
   void initState() {
     super.initState();
@@ -74,10 +76,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
                 child = const RootRequestingView();
                 break;
               case RootPhase.denied:
+                _grantedShell = null;
                 child = RootDeniedView(controller: widget.controller);
                 break;
               case RootPhase.granted:
-                child = AppShell(controller: widget.controller);
+                child = _grantedShell ??= AppShell(
+                  controller: widget.controller,
+                );
                 break;
             }
             return AnimatedSwitcher(
@@ -159,15 +164,15 @@ class RootRequestingView extends StatelessWidget {
                           Expanded(
                             child: Text(
                               '正在申请 Root 权限',
-                              style: CoreType.cardTitle(p).copyWith(fontSize: 17),
+                              style: CoreType.cardTitle(p)
+                                  .copyWith(fontSize: 17),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 13),
                       Text(
-                        '请在 SukiSU 管理器弹出的授权窗口中选择「允许」。'
-                        '首次授权通常只需要几秒钟。',
+                        '请在 SukiSU 授权弹窗中允许 CoreLens。',
                         style: CoreType.body(p),
                       ),
                       const SizedBox(height: 14),
@@ -199,15 +204,6 @@ class RootRequestingView extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(Icons.lock_rounded, size: 13, color: p.textTertiary),
-                    const SizedBox(width: 6),
-                    Text('所有信息仅在设备本地读取', style: CoreType.caption(p)),
-                  ],
                 ),
               ],
             ),
@@ -285,10 +281,7 @@ class _RequestingLensState extends State<_RequestingLens>
                 angle: t * math.pi * 2,
                 child: CustomPaint(
                   size: const Size.square(180),
-                  painter: _OrbitPainter(
-                    colorA: p.accent,
-                    colorB: p.accentAlt,
-                  ),
+                  painter: _OrbitPainter(colorA: p.accent, colorB: p.accentAlt),
                 ),
               ),
               const CoreLensMark(size: 96),
@@ -318,9 +311,27 @@ class _OrbitPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = color;
 
-    canvas.drawArc(rect, 0.28, 1.15, false, paint(colorA.withValues(alpha: 0.70), 2.2));
-    canvas.drawArc(rect, 1.78, 0.58, false, paint(colorB.withValues(alpha: 0.52), 1.8));
-    canvas.drawArc(rect, 3.55, 0.85, false, paint(colorB.withValues(alpha: 0.32), 1.4));
+    canvas.drawArc(
+      rect,
+      0.28,
+      1.15,
+      false,
+      paint(colorA.withValues(alpha: 0.70), 2.2),
+    );
+    canvas.drawArc(
+      rect,
+      1.78,
+      0.58,
+      false,
+      paint(colorB.withValues(alpha: 0.52), 1.8),
+    );
+    canvas.drawArc(
+      rect,
+      3.55,
+      0.85,
+      false,
+      paint(colorB.withValues(alpha: 0.32), 1.4),
+    );
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius + 9),
       4.5,
@@ -348,7 +359,8 @@ class RootDeniedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
-    final message = controller.grant?.message ??
+    final message =
+        controller.grant?.message ??
         '未能获取 Root 权限。请在 SukiSU 管理器中允许 CoreLens 后重试。';
     return AuroraBackground(
       child: SafeArea(
@@ -363,12 +375,6 @@ class RootDeniedView extends StatelessWidget {
                 Text(
                   '需要 Root 权限',
                   style: CoreType.pageTitle(p),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  'CoreLens 通过 SukiSU 的 su 读取处理器、内核配置与分区信息。授权完成后即可继续。',
-                  style: CoreType.pageSubtitle(p),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
@@ -394,13 +400,11 @@ class RootDeniedView extends StatelessWidget {
                               children: <Widget>[
                                 Text(
                                   '授权未完成',
-                                  style: CoreType.cardTitle(p).copyWith(fontSize: 16),
+                                  style: CoreType.cardTitle(p)
+                                      .copyWith(fontSize: 16),
                                 ),
                                 const SizedBox(height: 5),
-                                Text(
-                                  message,
-                                  style: CoreType.caption(p),
-                                ),
+                                Text(message, style: CoreType.caption(p)),
                               ],
                             ),
                           ),
@@ -415,7 +419,8 @@ class RootDeniedView extends StatelessWidget {
                       ),
                       const _DeniedStep(
                         index: '2',
-                        text: '在 SukiSU 管理器的「超级用户」页面中允许 CoreLens；首次请求的弹窗可能会延迟出现。',
+                        text:
+                            '在 SukiSU 管理器的「超级用户」页面中允许 CoreLens；首次请求的弹窗可能会延迟出现。',
                       ),
                       const _DeniedStep(
                         index: '3',
@@ -432,12 +437,6 @@ class RootDeniedView extends StatelessWidget {
                   onPressed: () {
                     unawaited(_retry());
                   },
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'CoreLens 不会绕过 Root 管理器，也不会在未授权时读取系统数据。',
-                  style: CoreType.caption(p),
-                  textAlign: TextAlign.center,
                 ),
               ],
             ),

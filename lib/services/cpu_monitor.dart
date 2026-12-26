@@ -4,20 +4,24 @@ import 'package:flutter/foundation.dart';
 
 import '../core/formatters.dart';
 import '../models/cpu_live.dart';
+import 'cpu_direct_reader.dart';
 import 'cpu_parsers.dart';
 import 'root_backend.dart';
 import 'shell_commands.dart';
 
-/// Polls `/proc/stat` and cpufreq sysfs on a root shell and exposes live
-/// per-core frequency and utilisation values.
+/// Polls `/proc/stat` and cpufreq sysfs and exposes live per-core frequency
+/// and utilisation values. Direct file access is preferred; a root shell is
+/// only used when the app process cannot read the files itself.
 class CpuMonitor extends ChangeNotifier {
   CpuMonitor(
     this._backend, {
-    this.interval = const Duration(milliseconds: 1500),
+    this.interval = const Duration(milliseconds: 2500),
+    this.directReader,
   });
 
   final RootBackend _backend;
   final Duration interval;
+  final CpuDirectReader? directReader;
   static const Duration _retryInterval = Duration(milliseconds: 3000);
   static const int _historyLength = 36;
 
@@ -31,6 +35,7 @@ class CpuMonitor extends ChangeNotifier {
   int _generation = 0;
   Timer? _waitTimer;
   Completer<void>? _waitCompleter;
+  bool _directUnavailable = false;
 
   CpuLiveSnapshot? get snapshot => _snapshot;
   bool get running => _running;
@@ -58,11 +63,21 @@ class CpuMonitor extends ChangeNotifier {
   }
 
   void stop() {
-    if (!_running) return;
+    final hadState =
+        _running ||
+        _snapshot != null ||
+        _errorMessage != null ||
+        _history.isNotEmpty ||
+        _previous != null;
     _running = false;
     _generation++;
     _cancelWait();
-    if (!_disposed) notifyListeners();
+    _previous = null;
+    _snapshot = null;
+    _errorMessage = null;
+    _history.clear();
+    _historyView = const <double>[];
+    if (hadState && !_disposed) notifyListeners();
   }
 
   void _launch() {
@@ -75,6 +90,16 @@ class CpuMonitor extends ChangeNotifier {
   }
 
   Future<CpuSampleReading> _collect() async {
+    final directReader = this.directReader;
+    if (directReader != null && !_directUnavailable) {
+      try {
+        final output = await directReader.readSample();
+        if (output != null) return CpuSampleParser.parse(output);
+      } catch (_) {
+        // Fall through to the root shell.
+      }
+      _directUnavailable = true;
+    }
     final output = await _backend.run(
       ShellCommands.cpuSample,
       timeout: const Duration(seconds: 8),

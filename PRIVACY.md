@@ -10,15 +10,18 @@ CoreLens 是一个完全在本机运行的设备信息与内核透视工具。
 
 ## 数据访问范围
 
-CoreLens 通过 SukiSU Ultra（也兼容 KernelSU / APatch / Magisk）的 `su` 执行只读命令，访问：
+CoreLens 通过 SukiSU Ultra（也兼容 KernelSU / APatch / Magisk）的 `su` 执行只读命令，
+并对 CPU 数据优先使用应用进程内的只读文件访问（当应用无权限读取时自动回退到
+`su`），访问：
 
 - `getprop` 系统属性，包括设备型号、代号、Android/HyperOS 版本、构建指纹和启动验证状态；
-- `/proc/cpuinfo`、`/proc/stat`、`/proc/version`、`/proc/mounts`、cpufreq sysfs，用于处理器与内核信息；
+- `/proc/cpuinfo`、`/proc/stat`、`/proc/version`、`/proc/mounts`、cpufreq sysfs，用于处理器与内核信息。实时 CPU 采样只在处理器页可见且应用位于前台时进行；
 - `/proc/config.gz`（或 `/boot/config-*`、`/proc/config`），用于显示内核编译配置；
 - `/dev/block/by-name`、`/dev/block/mapper`、`/sys/class/block`、`/sys/fs/ext4` 及挂载点，用于分区列表、占用与健康评估；
 - 备份时，通过 `su` 调用 `dd` 读取所选分区的原始数据并写入 `Download/CoreLens/Backups`。
 
-所有信息只在本机内存和界面中处理，不会离开设备。
+所有信息只在本机内存和界面中处理，不会离开设备。设备报告启动时读取一次；内核配置和
+分区在首次打开对应页面时读取一次并缓存；实时 CPU 数据在离开处理器页或应用进入后台时停止采样。
 
 ## 备份文件
 

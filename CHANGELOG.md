@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.0.1] - 2026-12-26
+
+### Changed
+
+- **Startup is lighter** — only the static device/kernel report is loaded at
+  launch. Kernel config and partitions are scanned the first time their screen
+  is opened, then cached for the session.
+- **CPU is sampled only when the process tab is visible and the app is in the
+  foreground**. Sampling runs every 2.5 seconds instead of 1.5 seconds, and
+  `cpu0`–`cpuN` CPU time / cpufreq are read directly when the app process has
+  permission; the root shell is used as a fallback.
+- **The top-bar refresh button reloads only the active tab** (report,
+  CPU re-seed or partition scan) instead of all sections.
+- **Less motion and fewer descriptions** — the background is now static, the
+  card sheen no longer animates, numeric transitions are shorter, and page
+  subtitles and explanatory footers were removed. The overview keeps a static
+  processor card; live values live on the processor tab.
+- **More transparent glass** — lower-opacity light/dark card fills, richer
+  ambient light, unified 24 dp blur with `BackdropGroup` sharing, and a static
+  prismatic sheen.
+- **Image-based compact dock** — the label-less five-icon dock now uses
+  generated 4× frosted-glass bitmaps (`assets/images/dock_glass_*.png`) instead
+  of a live glass container.
+
+### Added
+
+- **Direct CPU reader** (`lib/services/cpu_direct_reader.dart`) with a testable
+  fallback contract, `AppSection`-aware controller state, and lazy-scan tests.
+- Dock asset generator: `tool/branding/generate_dock_assets.py`.
+
+### Tests
+
+- 59 automated tests now cover lazy config/partition loading, CPU
+  visibility/foreground gating, session caching, active-tab refresh and direct
+  CPU reads with su fallback.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

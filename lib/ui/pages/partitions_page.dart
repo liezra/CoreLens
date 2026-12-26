@@ -82,7 +82,7 @@ class _PartitionsPageState extends State<PartitionsPage>
     super.build(context);
     final p = CorePalette.of(context);
     final controller = widget.controller;
-    final bottom = MediaQuery.paddingOf(context).bottom + 112;
+    final bottom = MediaQuery.paddingOf(context).bottom + 100;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -98,22 +98,12 @@ class _PartitionsPageState extends State<PartitionsPage>
               parent: AlwaysScrollableScrollPhysics(),
             ),
             children: <Widget>[
-              const PageHeading(
-                eyebrow: 'STORAGE',
-                title: '分区',
-                subtitle: '查看全部分区的文件系统、健康评估与占用，点按分区即可备份为原始镜像。',
-              ),
+              const PageHeading(eyebrow: 'STORAGE', title: '分区'),
               const SizedBox(height: 20),
               if (error != null)
-                InlineError(
-                  message: error,
-                  onRetry: controller.retryPartitions,
-                )
-              else ...<Widget>[
-                const LoadingBlock(label: '正在枚举 by-name 与 dm 映射分区…', lines: 2),
-                const SizedBox(height: 14),
-                const LoadingBlock(label: '正在读取挂载与存储健康信息…', lines: 1),
-              ],
+                InlineError(message: error, onRetry: controller.retryPartitions)
+              else
+                const LoadingBlock(label: '正在读取分区信息…', lines: 3),
             ],
           );
         }
@@ -122,8 +112,9 @@ class _PartitionsPageState extends State<PartitionsPage>
             .where((item) => _matchesFilter(item) && _matchesQuery(item))
             .toList(growable: false);
         final mounted = all.where((item) => item.mounted).length;
-        final physical =
-            all.where((item) => item.kind == PartitionKind.physical).length;
+        final physical = all
+            .where((item) => item.kind == PartitionKind.physical)
+            .length;
         final logical = all.length - physical;
 
         final filters = <_FilterSpec>[
@@ -140,11 +131,7 @@ class _PartitionsPageState extends State<PartitionsPage>
             parent: AlwaysScrollableScrollPhysics(),
           ),
           children: <Widget>[
-            const PageHeading(
-              eyebrow: 'STORAGE',
-              title: '分区',
-              subtitle: '查看全部分区的文件系统、健康评估与占用，点按分区即可备份为原始镜像。',
-            ),
+            const PageHeading(eyebrow: 'STORAGE', title: '分区'),
             const SizedBox(height: 20),
             if (error != null) ...<Widget>[
               StaleNotice(
@@ -163,7 +150,7 @@ class _PartitionsPageState extends State<PartitionsPage>
               1,
               GlassSearchField(
                 controller: _searchController,
-                hintText: '搜索分区名、文件系统或挂载点…',
+                hintText: '搜索分区…',
                 onChanged: _handleQueryChanged,
                 onClear: _clearSearch,
               ),
@@ -202,11 +189,6 @@ class _PartitionsPageState extends State<PartitionsPage>
                     '显示 ${filtered.length} / ${all.length} 个分区',
                     style: CoreType.caption(p),
                   ),
-                  const Spacer(),
-                  Text(
-                    '按名称排序',
-                    style: CoreType.caption(p).copyWith(fontSize: 11),
-                  ),
                 ],
               ),
             ),
@@ -236,9 +218,7 @@ class _PartitionsPageState extends State<PartitionsPage>
                   key: ValueKey<String>(
                     'partition-${filtered[i].kind.name}-${filtered[i].devicePath}',
                   ),
-                  delay: Duration(
-                    milliseconds: 22 * i.clamp(0, 8).toInt(),
-                  ),
+                  delay: Duration(milliseconds: 22 * i.clamp(0, 8).toInt()),
                   slide: 0.03,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 9),
@@ -258,27 +238,6 @@ class _PartitionsPageState extends State<PartitionsPage>
                   ),
                 ),
               ],
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: 14,
-                    color: p.textTertiary,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '健康评估基于挂载状态、文件系统错误计数与内核暴露的存储寿命信息，仅供参考。',
-                    style: CoreType.caption(p).copyWith(fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
           ],
         );
       },
@@ -303,8 +262,9 @@ class _PartitionSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
     final mounted = partitions.where((item) => item.mounted).length;
-    final physical =
-        partitions.where((item) => item.kind == PartitionKind.physical).length;
+    final physical = partitions
+        .where((item) => item.kind == PartitionKind.physical)
+        .length;
     final logical = partitions.length - physical;
     final critical = partitions
         .where((item) => item.health == PartitionHealth.critical)
@@ -342,14 +302,16 @@ class _PartitionSummaryCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('STORAGE MAP', style: CoreType.caption(p).copyWith(fontSize: 10.5, letterSpacing: 0.5)),
+                        Text(
+                          'STORAGE MAP',
+                          style: CoreType.caption(p)
+                              .copyWith(fontSize: 10.5, letterSpacing: 0.5),
+                        ),
                         const SizedBox(height: 3),
                         Text(
                           '${partitions.length} 个分区',
-                          style: CoreType.cardTitle(p).copyWith(
-                            fontSize: 19,
-                            letterSpacing: -0.35,
-                          ),
+                          style: CoreType.cardTitle(p)
+                              .copyWith(fontSize: 19, letterSpacing: -0.35),
                         ),
                       ],
                     ),
@@ -379,24 +341,13 @@ class _PartitionSummaryCard extends StatelessWidget {
                 spacing: 7,
                 runSpacing: 7,
                 children: <Widget>[
-                  MetaChip(
-                    label: '$mounted 已挂载',
-                    icon: Icons.link_rounded,
-                  ),
+                  MetaChip(label: '$mounted 已挂载', icon: Icons.link_rounded),
                   MetaChip(
                     label: '$physical 物理分区',
                     icon: Icons.sd_storage_rounded,
                   ),
-                  MetaChip(
-                    label: '$logical 逻辑分区',
-                    icon: Icons.layers_rounded,
-                  ),
+                  MetaChip(label: '$logical 逻辑分区', icon: Icons.layers_rounded),
                 ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '包含 by-name 物理分区与 device-mapper 逻辑分区；点按任意分区查看详情与备份选项。',
-                style: CoreType.caption(p).copyWith(fontSize: 11.5),
               ),
             ],
           ),
@@ -512,9 +463,11 @@ class _PartitionCard extends StatelessWidget {
     final icon = item.kind == PartitionKind.logical
         ? Icons.layers_rounded
         : Icons.sd_storage_rounded;
-    final iconColor =
-        item.kind == PartitionKind.logical ? p.accentAlt : p.accent;
-    final totalUsedLabel = '已用 ${formatBytes(item.usedBytes)} / '
+    final iconColor = item.kind == PartitionKind.logical
+        ? p.accentAlt
+        : p.accent;
+    final totalUsedLabel =
+        '已用 ${formatBytes(item.usedBytes)} / '
         '${formatBytes(item.dfTotalBytes ?? item.sizeBytes)}';
 
     return GlassCard(
@@ -602,22 +555,9 @@ class _PartitionCard extends StatelessWidget {
                     ],
                   ),
                 ] else
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        '大小 ${formatBytes(item.sizeBytes)}',
-                        style: CoreType.caption(p).copyWith(fontSize: 10.8),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '点击查看与备份',
-                        style: TextStyle(
-                          color: p.accent,
-                          fontSize: 10.8,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    '大小 ${formatBytes(item.sizeBytes)}',
+                    style: CoreType.caption(p).copyWith(fontSize: 10.8),
                   ),
               ],
             ),
@@ -646,9 +586,7 @@ class _PartitionTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3),
       decoration: BoxDecoration(
-        color: accent
-            ? p.accent.withValues(alpha: 0.10)
-            : p.chip,
+        color: accent ? p.accent.withValues(alpha: 0.10) : p.chip,
         borderRadius: BorderRadius.circular(7),
         border: Border.all(
           color: accent
@@ -661,7 +599,12 @@ class _PartitionTag extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: mono
-            ? CoreType.mono(p, size: 10, color: p.textSecondary, weight: FontWeight.w600).copyWith(height: 1.15)
+            ? CoreType.mono(
+                p,
+                size: 10,
+                color: p.textSecondary,
+                weight: FontWeight.w600,
+              ).copyWith(height: 1.15)
             : TextStyle(
                 color: color,
                 fontSize: 10.2,

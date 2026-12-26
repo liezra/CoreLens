@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/app_section.dart';
 import '../models/kernel_config.dart';
 import '../models/partition_info.dart';
 import '../models/root_grant.dart';
 import '../models/section_state.dart';
 import '../models/system_report.dart';
 import 'backup_service.dart';
+import 'cpu_direct_reader.dart';
 import 'cpu_monitor.dart';
 import 'kernel_config_parser.dart';
 import 'partition_parser.dart';
@@ -15,14 +17,26 @@ import 'root_backend.dart';
 import 'shell_commands.dart';
 import 'system_report_parser.dart';
 
-/// Owns root access, the static system report, kernel config, partitions and
-/// the live CPU monitor for the whole app.
+/// Owns root access, the system report, lazily scanned kernel config and
+/// partitions, and the live CPU monitor.
+///
+/// Data policy:
+/// * the static system report is loaded once after root is granted;
+/// * kernel config and partitions are scanned the first time their screen is
+///   opened and then cached for the rest of the session;
+/// * CPU sampling only runs while the processor tab is visible and the app is
+///   in the foreground.
 class AppController extends ChangeNotifier {
   AppController({
     required this.backend,
-    Duration cpuInterval = const Duration(milliseconds: 1500),
-  })  : cpu = CpuMonitor(backend, interval: cpuInterval),
-        backup = BackupService(backend);
+    CpuDirectReader? cpuReader,
+    Duration cpuInterval = const Duration(milliseconds: 2500),
+  }) : cpu = CpuMonitor(
+         backend,
+         interval: cpuInterval,
+         directReader: cpuReader,
+       ),
+       backup = BackupService(backend);
 
   final RootBackend backend;
   final CpuMonitor cpu;
@@ -33,17 +47,36 @@ class AppController extends ChangeNotifier {
 
   SectionState<SystemReport> report = const SectionState(loading: true);
   SectionState<KernelConfigResult> kernelConfig =
-      const SectionState(loading: true);
+      const SectionState<KernelConfigResult>();
   SectionState<List<PartitionInfo>> partitions =
-      const SectionState(loading: true);
+      const SectionState<List<PartitionInfo>>();
 
+  AppSection _activeSection = AppSection.overview;
   bool _initialized = false;
   bool _rootBusy = false;
   bool _disposed = false;
   bool _foreground = true;
 
-  bool get isRefreshing =>
-      report.loading || kernelConfig.loading || partitions.loading;
+  bool _configRequested = false;
+  Future<void>? _configInFlight;
+  bool _partitionsRequested = false;
+  Future<void>? _partitionsInFlight;
+
+  AppSection get activeSection => _activeSection;
+
+  /// Whether the refresh indicator should spin for the section on screen.
+  bool get isActiveSectionLoading {
+    switch (_activeSection) {
+      case AppSection.overview:
+      case AppSection.device:
+      case AppSection.kernel:
+        return report.loading;
+      case AppSection.cpu:
+        return false;
+      case AppSection.partitions:
+        return partitions.loading;
+    }
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -56,12 +89,29 @@ class AppController extends ChangeNotifier {
     await _requestRoot();
   }
 
+  /// Called by the shell when a tab becomes visible.
+  void activateSection(AppSection section) {
+    if (_activeSection == section) {
+      _syncCpuMonitor();
+      return;
+    }
+    _activeSection = section;
+    if (section == AppSection.partitions) {
+      unawaited(ensurePartitionsLoaded());
+    }
+    _syncCpuMonitor();
+    _notify();
+  }
+
   Future<void> _requestRoot() async {
     if (_disposed || _rootBusy) return;
     _rootBusy = true;
     phase = RootPhase.requesting;
     grant = null;
+    _activeSection = AppSection.overview;
     cpu.stop();
+    _resetLazySections();
+    report = const SectionState<SystemReport>(loading: true);
     _notify();
     try {
       RootGrant result;
@@ -74,33 +124,18 @@ class AppController extends ChangeNotifier {
       grant = result;
       if (!result.granted) {
         phase = RootPhase.denied;
-        report = const SectionState<SystemReport>(
-          error: '需要 Root 权限',
-          loading: false,
-        );
-        kernelConfig = const SectionState<KernelConfigResult>(
-          error: '需要 Root 权限',
-          loading: false,
-        );
-        partitions = const SectionState<List<PartitionInfo>>(
-          error: '需要 Root 权限',
-          loading: false,
-        );
+        report = const SectionState<SystemReport>(error: '需要 Root 权限');
         _notify();
         return;
       }
 
       phase = RootPhase.granted;
-      report = const SectionState(loading: true);
-      kernelConfig = const SectionState(loading: true);
-      partitions = const SectionState(loading: true);
+      report = const SectionState<SystemReport>(loading: true);
+      _resetLazySections();
       _notify();
-      if (_foreground) cpu.start();
-      await Future.wait<void>(<Future<void>>[
-        _loadReport(),
-        _loadConfig(),
-        _loadPartitions(),
-      ]);
+      await _loadReport();
+      if (_disposed) return;
+      _syncCpuMonitor();
     } finally {
       _rootBusy = false;
     }
@@ -109,28 +144,78 @@ class AppController extends ChangeNotifier {
   void setForeground(bool foreground) {
     if (_foreground == foreground) return;
     _foreground = foreground;
-    if (phase != RootPhase.granted) return;
-    if (foreground) {
+    _syncCpuMonitor();
+  }
+
+  void _syncCpuMonitor() {
+    final shouldRun =
+        !_disposed &&
+        phase == RootPhase.granted &&
+        _foreground &&
+        _activeSection == AppSection.cpu;
+    if (shouldRun) {
       cpu.start();
     } else {
       cpu.stop();
     }
   }
 
-  Future<void> refreshAll() async {
+  void _resetLazySections() {
+    kernelConfig = const SectionState<KernelConfigResult>();
+    partitions = const SectionState<List<PartitionInfo>>();
+    _configRequested = false;
+    _configInFlight = null;
+    _partitionsRequested = false;
+    _partitionsInFlight = null;
+  }
+
+  /// Loads the kernel config once, when the config screen is first opened.
+  Future<void> ensureKernelConfigLoaded() async {
     if (_disposed || phase != RootPhase.granted) return;
-    await Future.wait<void>(<Future<void>>[
-      _loadReport(),
-      _loadConfig(),
-      _loadPartitions(),
-    ]);
-    if (_disposed) return;
-    if (_foreground) {
-      if (cpu.hasError || cpu.snapshot == null) {
+    final inFlight = _configInFlight;
+    if (inFlight != null) return inFlight;
+    if (_configRequested) return;
+    _configRequested = true;
+    final future = _loadConfig();
+    _configInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_configInFlight, future)) _configInFlight = null;
+    }
+  }
+
+  /// Loads partitions once, when the partitions tab is first opened.
+  Future<void> ensurePartitionsLoaded() async {
+    if (_disposed || phase != RootPhase.granted) return;
+    final inFlight = _partitionsInFlight;
+    if (inFlight != null) return inFlight;
+    if (_partitionsRequested) return;
+    _partitionsRequested = true;
+    final future = _loadPartitions();
+    _partitionsInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_partitionsInFlight, future)) _partitionsInFlight = null;
+    }
+  }
+
+  /// Refreshes only the data relevant to the section currently on screen.
+  Future<void> refreshActiveSection() async {
+    if (_disposed || phase != RootPhase.granted) return;
+    switch (_activeSection) {
+      case AppSection.overview:
+      case AppSection.device:
+      case AppSection.kernel:
+        await _loadReport();
+        return;
+      case AppSection.cpu:
         cpu.restart();
-      } else {
-        cpu.start();
-      }
+        return;
+      case AppSection.partitions:
+        await _loadPartitions();
+        return;
     }
   }
 
@@ -141,11 +226,13 @@ class AppController extends ChangeNotifier {
 
   Future<void> retryConfig() async {
     if (phase != RootPhase.granted) return;
+    _configRequested = true;
     await _loadConfig();
   }
 
   Future<void> retryPartitions() async {
     if (phase != RootPhase.granted) return;
+    _partitionsRequested = true;
     await _loadPartitions();
   }
 

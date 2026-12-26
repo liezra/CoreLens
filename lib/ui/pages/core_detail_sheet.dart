@@ -58,7 +58,6 @@ class CoreDetailSheet extends StatelessWidget {
           final freq = live?.freqKhz ?? 0;
           final tone = online ? p.good : p.textTertiary;
           return GlassCard(
-            blurSigma: 30,
             radius: 32,
             padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
             child: Column(
@@ -93,7 +92,9 @@ class CoreDetailSheet extends StatelessWidget {
                           ],
                         ),
                         border: Border.all(
-                          color: p.accent.withValues(alpha: online ? 0.28 : 0.12),
+                          color: p.accent.withValues(
+                            alpha: online ? 0.28 : 0.12,
+                          ),
                         ),
                       ),
                       child: Text(
@@ -211,11 +212,6 @@ class CoreDetailSheet extends StatelessWidget {
                       value: live == null ? '等待采样' : (online ? '在线' : '离线'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '占用率来自两次 /proc/stat 采样之间的时间占比；频率来自 cpufreq 的实时读数。',
-                  style: CoreType.caption(p),
                 ),
                 const SizedBox(height: 18),
                 GhostButton(

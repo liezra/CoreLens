@@ -1,11 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/formatters.dart';
-import '../../models/partition_info.dart';
-import '../../models/section_state.dart';
 import '../../models/system_report.dart';
 import '../../services/app_controller.dart';
-import '../../services/cpu_monitor.dart';
 import '../../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
@@ -23,19 +20,12 @@ class OverviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = CorePalette.of(context);
-    final bottom = MediaQuery.paddingOf(context).bottom + 112;
+    final bottom = MediaQuery.paddingOf(context).bottom + 100;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final report = controller.report.value;
         final reportError = controller.report.error;
-        final partitionError = controller.partitions.error;
-        final stale = <String>[
-          if (report != null && reportError != null) '设备信息：$reportError',
-          if (controller.partitions.value != null && partitionError != null)
-            '分区：$partitionError',
-        ];
 
         return ListView(
           key: const ValueKey<String>('overview-list'),
@@ -44,16 +34,12 @@ class OverviewPage extends StatelessWidget {
             parent: AlwaysScrollableScrollPhysics(),
           ),
           children: <Widget>[
-            const PageHeading(
-              eyebrow: 'SYSTEM LENS',
-              title: '设备一览',
-              subtitle: '柔光玻璃之下，看见处理器、内核与分区的实时状态。',
-            ),
+            const PageHeading(eyebrow: 'SYSTEM LENS', title: '设备一览'),
             const SizedBox(height: 20),
-            if (stale.isNotEmpty) ...<Widget>[
+            if (report != null && reportError != null) ...<Widget>[
               StaleNotice(
-                message: '部分数据刷新失败：${stale.join('；')}',
-                onRetry: controller.refreshAll,
+                message: '设备信息刷新失败：$reportError',
+                onRetry: controller.retryReport,
               ),
               const SizedBox(height: 14),
             ],
@@ -63,31 +49,22 @@ class OverviewPage extends StatelessWidget {
                   message: reportError,
                   onRetry: controller.retryReport,
                 )
-              else ...<Widget>[
-                const LoadingBlock(
-                  label: '正在读取设备与内核信息…',
-                  lines: 2,
-                ),
-                const SizedBox(height: 14),
-                const LoadingBlock(
-                  label: '正在采样处理器频率…',
-                  lines: 1,
-                ),
-              ]
+              else
+                const LoadingBlock(label: '正在读取设备信息…', lines: 2)
             else ...<Widget>[
               Reveal.staggered(
                 0,
-                _DeviceHero(device: report.device, android: report.android),
+                _DeviceHero(
+                  device: report.device,
+                  android: report.android,
+                  onTap: () => onOpenTab(3),
+                ),
                 key: const ValueKey<String>('overview-device'),
               ),
               const SizedBox(height: 14),
               Reveal.staggered(
                 1,
-                _CpuSummaryCard(
-                  cpu: report.cpu,
-                  monitor: controller.cpu,
-                  onTap: () => onOpenTab(1),
-                ),
+                _CpuCard(cpu: report.cpu, onTap: () => onOpenTab(1)),
                 key: const ValueKey<String>('overview-cpu'),
               ),
               const SizedBox(height: 14),
@@ -100,33 +77,6 @@ class OverviewPage extends StatelessWidget {
                 ),
                 key: const ValueKey<String>('overview-quick'),
               ),
-              const SizedBox(height: 14),
-              Reveal.staggered(
-                3,
-                _PartitionSummaryCard(
-                  state: controller.partitions,
-                  onTap: () => onOpenTab(4),
-                  onRetry: controller.retryPartitions,
-                ),
-                key: const ValueKey<String>('overview-partitions'),
-              ),
-              const SizedBox(height: 22),
-              Reveal.staggered(
-                4,
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Icon(
-                      Icons.lock_rounded,
-                      size: 13,
-                      color: p.textTertiary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text('所有数据均在本机读取 · 无网络权限', style: CoreType.caption(p)),
-                  ],
-                ),
-                key: const ValueKey<String>('overview-footer'),
-              ),
             ],
           ],
         );
@@ -136,10 +86,15 @@ class OverviewPage extends StatelessWidget {
 }
 
 class _DeviceHero extends StatelessWidget {
-  const _DeviceHero({required this.device, required this.android});
+  const _DeviceHero({
+    required this.device,
+    required this.android,
+    required this.onTap,
+  });
 
   final DeviceInfo device;
   final AndroidInfo android;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -149,14 +104,12 @@ class _DeviceHero extends StatelessWidget {
       radius: 30,
       shine: true,
       padding: const EdgeInsets.all(21),
+      onTap: onTap,
+      semanticLabel: '打开设备信息',
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
-          Positioned(
-            right: -34,
-            top: -44,
-            child: const _DeviceRings(),
-          ),
+          Positioned(right: -34, top: -44, child: const _DeviceRings()),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -200,10 +153,7 @@ class _DeviceHero extends StatelessWidget {
                     label: android.androidLabel,
                     icon: Icons.android_rounded,
                   ),
-                  MetaChip(
-                    label: device.codename,
-                    icon: Icons.tag_rounded,
-                  ),
+                  MetaChip(label: device.codename, icon: Icons.tag_rounded),
                 ],
               ),
               const SizedBox(height: 14),
@@ -255,8 +205,8 @@ class _DeviceRings extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: <Color>[
-                    p.accent.withValues(alpha: 0.18),
-                    p.accentAlt.withValues(alpha: 0.08),
+                    p.accent.withValues(alpha: p.isDark ? 0.22 : 0.28),
+                    p.accentAlt.withValues(alpha: p.isDark ? 0.10 : 0.14),
                     p.accentAlt.withValues(alpha: 0),
                   ],
                 ),
@@ -291,164 +241,84 @@ class _DeviceRings extends StatelessWidget {
   }
 }
 
-class _CpuSummaryCard extends StatelessWidget {
-  const _CpuSummaryCard({
-    required this.cpu,
-    required this.monitor,
-    required this.onTap,
-  });
+class _CpuCard extends StatelessWidget {
+  const _CpuCard({required this.cpu, required this.onTap});
 
   final CpuInfo cpu;
-  final CpuMonitor monitor;
   final VoidCallback onTap;
+
+  int _peakFrequencyKhz() {
+    var peak = 0;
+    for (final core in cpu.cores) {
+      if (core.maxKhz > peak) peak = core.maxKhz;
+    }
+    return peak;
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
-    return ListenableBuilder(
-      listenable: monitor,
-      builder: (context, _) {
-        final snapshot = monitor.snapshot;
-        final coreCount =
-            cpu.coreCount > 0 ? cpu.coreCount : (snapshot?.cores.length ?? 0);
-        final peakLabel = snapshot == null
-            ? '采样中'
-            : formatFrequencyKhz(snapshot.peakFreqKhz);
-        final averageLabel =
-            snapshot == null ? '—' : formatFrequencyKhz(snapshot.averageFreqKhz);
-        return GlassCard(
-          radius: 28,
-          shine: true,
-          padding: const EdgeInsets.fromLTRB(19, 18, 19, 16),
-          onTap: onTap,
-          semanticLabel: '打开处理器实时详情',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final peak = _peakFrequencyKhz();
+    return GlassCard(
+      radius: 28,
+      shine: true,
+      padding: const EdgeInsets.fromLTRB(18, 17, 18, 17),
+      onTap: onTap,
+      semanticLabel: '打开处理器',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  const IconOrb(icon: Icons.memory_rounded, size: 38),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text('处理器 · 实时', style: CoreType.caption(p)),
-                        const SizedBox(height: 2),
-                        Text(
-                          cpu.modelLabel,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoreType.cardTitle(p).copyWith(
-                            fontSize: 16.5,
-                            height: 1.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: p.textTertiary,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Text('实时频率', style: CoreType.label(p)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '峰值活动核心',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: CoreType.caption(p)
-                                    .copyWith(fontSize: 10.5),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
-                        if (snapshot == null)
-                          Text(
-                            peakLabel,
-                            style: CoreType.displayNumber(p, size: 26)
-                                .copyWith(fontSize: 24),
-                          )
-                        else
-                          AnimatedValueText(
-                            value: snapshot.peakFreqKhz.toDouble(),
-                            format: (value) =>
-                                formatFrequencyKhz(value.round()),
-                            style: CoreType.displayNumber(p, size: 28),
-                          ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 5,
-                          children: <Widget>[
-                            MetaChip(label: '代号 ${cpu.codenameLabel}'),
-                            MetaChip(label: '$coreCount 核心'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  UsageRing(
-                    value: snapshot?.overallUsagePercent ?? 0,
-                    size: 106,
-                    stroke: 8.5,
-                    label: '总占用',
-                    percentFontSize: 22,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Text('占用趋势', style: CoreType.caption(p)),
-                  const Spacer(),
-                  Text('平均 $averageLabel', style: CoreType.caption(p)),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Sparkline(values: monitor.history, height: 31),
-              if (monitor.errorMessage != null) ...<Widget>[
-                const SizedBox(height: 7),
-                Row(
+              const IconOrb(icon: Icons.memory_rounded, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      size: 14,
-                      color: p.warning,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        '采样暂时中断，正在重试',
-                        style: CoreType.caption(p)
-                            .copyWith(color: p.warning, fontSize: 11),
-                      ),
+                    Text('处理器', style: CoreType.caption(p)),
+                    const SizedBox(height: 3),
+                    Text(
+                      cpu.modelLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoreType.cardTitle(p)
+                          .copyWith(fontSize: 17, height: 1.2),
                     ),
                   ],
                 ),
-              ],
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textTertiary,
+              ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: <Widget>[
+              MetaChip(
+                label: '代号 ${cpu.codenameLabel}',
+                icon: Icons.tag_rounded,
+              ),
+              MetaChip(
+                label: '${cpu.coreCount} 核心',
+                icon: Icons.grid_view_rounded,
+              ),
+              if (peak > 0)
+                MetaChip(
+                  label: '最高 ${formatFrequencyKhz(peak)}',
+                  icon: Icons.bolt_rounded,
+                  color: p.accent,
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -523,7 +393,6 @@ class _QuickCard extends StatelessWidget {
     final p = CorePalette.of(context);
     return GlassCard(
       radius: 24,
-      blurSigma: 18,
       padding: const EdgeInsets.all(16),
       onTap: onTap,
       semanticLabel: semanticLabel,
@@ -539,11 +408,8 @@ class _QuickCard extends StatelessWidget {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: CoreType.cardTitle(p).copyWith(
-              fontSize: 14.5,
-              height: 1.28,
-              letterSpacing: -0.1,
-            ),
+            style: CoreType.cardTitle(p)
+                .copyWith(fontSize: 14.5, height: 1.28, letterSpacing: -0.1),
           ),
           const SizedBox(height: 6),
           Text(
@@ -552,164 +418,6 @@ class _QuickCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: CoreType.caption(p).copyWith(fontSize: 11),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PartitionSummaryCard extends StatelessWidget {
-  const _PartitionSummaryCard({
-    required this.state,
-    required this.onTap,
-    required this.onRetry,
-  });
-
-  final SectionState<List<PartitionInfo>> state;
-  final VoidCallback onTap;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = CorePalette.of(context);
-    final List<PartitionInfo>? items = state.value;
-    final String? error = state.error;
-    final bool loading = state.loading;
-
-    Widget body;
-    if (items == null) {
-      if (error != null) {
-        body = InlineError(
-          message: error,
-          onRetry: () {
-            onRetry();
-          },
-          compact: true,
-          title: '分区信息读取失败',
-        );
-      } else {
-        body = Row(
-          children: <Widget>[
-            const IconOrb(icon: Icons.storage_rounded, size: 40),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                loading ? '正在读取分区表…' : '尚未读取分区信息',
-                style: CoreType.body(p),
-              ),
-            ),
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ],
-        );
-      }
-    } else {
-      final total = items.length;
-      final mounted = items.where((item) => item.mounted).length;
-      final critical = items
-          .where((item) => item.health == PartitionHealth.critical)
-          .length;
-      final warning = items
-          .where((item) => item.health == PartitionHealth.warning)
-          .length;
-      final logical = items.where((item) => item.kind == PartitionKind.logical).length;
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const IconOrb(icon: Icons.storage_rounded, size: 42),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('分区', style: CoreType.caption(p)),
-                    const SizedBox(height: 3),
-                    Text('$total 个分区', style: CoreType.cardTitle(p).copyWith(fontSize: 18)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, size: 20, color: p.textTertiary),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: <Widget>[
-              MetaChip(label: '$mounted 已挂载'),
-              MetaChip(label: '$logical 逻辑分区'),
-              if (critical > 0)
-                StatusBadge(
-                  label: '$critical 异常',
-                  color: p.critical,
-                  icon: Icons.error_rounded,
-                )
-              else if (warning > 0)
-                StatusBadge(
-                  label: '$warning 注意',
-                  color: p.warning,
-                  icon: Icons.warning_amber_rounded,
-                )
-              else
-                StatusBadge(
-                  label: '健康状态正常',
-                  color: p.good,
-                  icon: Icons.verified_user_rounded,
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '选择任意分区，可查看占用、健康评估并备份为原始镜像。',
-            style: CoreType.caption(p),
-          ),
-        ],
-      );
-    }
-
-    if (items == null) {
-      if (error != null) return body;
-      return GlassCard(
-        radius: 28,
-        blurSigma: 20,
-        padding: const EdgeInsets.all(18),
-        child: body,
-      );
-    }
-
-    return GlassCard(
-      radius: 28,
-      blurSigma: 20,
-      padding: const EdgeInsets.all(18),
-      onTap: onTap,
-      semanticLabel: '打开分区列表',
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          Positioned(
-            right: -30,
-            top: -30,
-            child: Container(
-              width: 110,
-              height: 110,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: <Color>[
-                    p.accent.withValues(alpha: 0.14),
-                    p.accent.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          body,
         ],
       ),
     );

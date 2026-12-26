@@ -8,13 +8,11 @@ class PageHeading extends StatelessWidget {
     super.key,
     required this.eyebrow,
     required this.title,
-    this.subtitle,
     this.padding = const EdgeInsets.fromLTRB(4, 8, 4, 0),
   });
 
   final String eyebrow;
   final String title;
-  final String? subtitle;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -28,10 +26,6 @@ class PageHeading extends StatelessWidget {
           Text(eyebrow.toUpperCase(), style: CoreType.eyebrow(p)),
           const SizedBox(height: 8),
           Text(title, style: CoreType.pageTitle(p)),
-          if (subtitle != null) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(subtitle!, style: CoreType.pageSubtitle(p)),
-          ],
         ],
       ),
     );
@@ -77,12 +71,7 @@ class SectionTitle extends StatelessWidget {
 }
 
 class MetaChip extends StatelessWidget {
-  const MetaChip({
-    super.key,
-    required this.label,
-    this.icon,
-    this.color,
-  });
+  const MetaChip({super.key, required this.label, this.icon, this.color});
 
   final String label;
   final IconData? icon;
@@ -147,11 +136,11 @@ class IconOrb extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: gradient ??
+          colors:
+              gradient ??
               <Color>[
                 tint.withValues(alpha: 0.22),
-                (color == null ? p.accentAlt : tint)
-                    .withValues(alpha: 0.13),
+                (color == null ? p.accentAlt : tint).withValues(alpha: 0.13),
               ],
         ),
         border: Border.all(
@@ -234,7 +223,8 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
-    final style = valueStyle ??
+    final style =
+        valueStyle ??
         (mono
             ? CoreType.mono(p, color: valueColor ?? p.textPrimary)
             : CoreType.value(p).copyWith(color: valueColor ?? p.textPrimary));
@@ -312,13 +302,14 @@ class EmptyState extends StatelessWidget {
         children: <Widget>[
           IconOrb(icon: icon, size: 58),
           const SizedBox(height: 16),
-          Text(title, style: CoreType.cardTitle(p), textAlign: TextAlign.center),
+          Text(
+            title,
+            style: CoreType.cardTitle(p),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 6),
           Text(message, style: CoreType.body(p), textAlign: TextAlign.center),
-          if (bottom != null) ...<Widget>[
-            const SizedBox(height: 18),
-            bottom!,
-          ],
+          if (bottom != null) ...<Widget>[const SizedBox(height: 18), bottom!],
         ],
       ),
     );
@@ -343,7 +334,7 @@ class InlineError extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
     return GlassCard(
-      blurSigma: compact ? 0 : 18,
+      blurSigma: compact ? 0 : kGlassBlurSigma,
       radius: 24,
       padding: EdgeInsets.all(compact ? 15 : 20),
       child: Column(
@@ -382,8 +373,10 @@ class InlineError extends StatelessWidget {
                 haptic: true,
                 semanticLabel: '重试',
                 child: GlassPill(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[

@@ -1,10 +1,14 @@
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme.dart';
+
+/// Shared blur radius for every frosted surface. Keeping one value allows
+/// [BackdropFilter.grouped] to collapse multiple blur passes into a single
+/// engine operation.
+const double kGlassBlurSigma = 24;
 
 /// A light haptic + scale wrapper used by every tappable surface.
 class Pressable extends StatefulWidget {
@@ -75,7 +79,7 @@ class GlassCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.margin = EdgeInsets.zero,
     this.radius = 28,
-    this.blurSigma = 22,
+    this.blurSigma = kGlassBlurSigma,
     this.onTap,
     this.shine = false,
     this.haptic = true,
@@ -94,11 +98,17 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      blurSigma == 0 || blurSigma == kGlassBlurSigma,
+      'Use 0 for dense surfaces or kGlassBlurSigma for frosted glass.',
+    );
+    final backdropGroup = BackdropGroup.of(context);
     final p = CorePalette.of(context);
     final dense = blurSigma <= 0;
     final borderRadius = BorderRadius.circular(radius);
-    final innerRadius =
-        BorderRadius.circular((radius - 1).clamp(0.0, radius).toDouble());
+    final innerRadius = BorderRadius.circular(
+      (radius - 1).clamp(0.0, radius).toDouble(),
+    );
     final fill = dense
         ? <Color>[p.glassDenseA, p.glassDenseB]
         : <Color>[p.glassA, p.glassB];
@@ -115,20 +125,22 @@ class GlassCard extends StatelessWidget {
         clipBehavior: Clip.hardEdge,
         children: <Widget>[
           Padding(padding: padding, child: child),
-          if (shine) const Positioned.fill(child: _ShineSweep()),
+          if (shine) const Positioned.fill(child: _GlassSheen()),
         ],
       ),
     );
 
-    surface = ClipRRect(
-      borderRadius: innerRadius,
-      child: dense
-          ? surface
-          : BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-              child: surface,
-            ),
-    );
+    if (dense) {
+      surface = ClipRRect(borderRadius: innerRadius, child: surface);
+    } else {
+      final filter = ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma);
+      surface = ClipRRect(
+        borderRadius: innerRadius,
+        child: backdropGroup == null
+            ? BackdropFilter(filter: filter, child: surface)
+            : BackdropFilter.grouped(filter: filter, child: surface),
+      );
+    }
 
     final card = DecoratedBox(
       decoration: BoxDecoration(
@@ -148,10 +160,7 @@ class GlassCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(1),
-        child: surface,
-      ),
+      child: Padding(padding: const EdgeInsets.all(1), child: surface),
     );
 
     final wrapped = Padding(padding: margin, child: card);
@@ -216,7 +225,6 @@ class GlassIconButton extends StatelessWidget {
     final p = CorePalette.of(context);
     return GlassCard(
       radius: size / 2,
-      blurSigma: 18,
       padding: EdgeInsets.zero,
       onTap: onTap,
       haptic: true,
@@ -238,75 +246,48 @@ class GlassIconButton extends StatelessWidget {
   }
 }
 
-class _ShineSweep extends StatefulWidget {
-  const _ShineSweep();
-
-  @override
-  State<_ShineSweep> createState() => _ShineSweepState();
-}
-
-class _ShineSweepState extends State<_ShineSweep>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 7200),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+/// A frozen diagonal light band. It gives glass cards the same prismatic sheen
+/// as the animated sweep without scheduling a repaint on every frame.
+class _GlassSheen extends StatelessWidget {
+  const _GlassSheen();
 
   @override
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
-    final bandStrength = p.isDark ? 0.12 : 0.28;
+    final bandStrength = p.isDark ? 0.13 : 0.30;
     return IgnorePointer(
-      child: ClipRect(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = constraints.maxHeight;
-            return AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                final t = _controller.value;
-                final fade = math.sin(math.pi * t).clamp(0.0, 1.0);
-                final x = -width * 0.7 + t * width * 1.9;
-                return Stack(
-                  children: <Widget>[
-                    Positioned(
-                      left: x,
-                      top: -height * 0.3,
-                      child: Transform.rotate(
-                        angle: -0.36,
-                        child: Container(
-                          width: width * 0.3,
-                          height: height * 1.7,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: <Color>[
-                                Colors.transparent,
-                                Colors.white.withValues(
-                                  alpha: bandStrength * fade,
-                                ),
-                                Colors.transparent,
-                              ],
-                              stops: const <double>[0.05, 0.5, 0.95],
-                            ),
-                          ),
-                        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final height = constraints.maxHeight;
+          return Stack(
+            children: <Widget>[
+              Positioned(
+                left: width * 0.06,
+                top: -height * 0.7,
+                child: Transform.rotate(
+                  angle: -0.36,
+                  child: Container(
+                    width: width * 0.26,
+                    height: height * 2.4,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: <Color>[
+                          Colors.transparent,
+                          Colors.white.withValues(alpha: bandStrength),
+                          Colors.transparent,
+                        ],
+                        stops: const <double>[0.05, 0.5, 0.95],
                       ),
                     ),
-                  ],
-                );
-              },
-            );
-          },
-        ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

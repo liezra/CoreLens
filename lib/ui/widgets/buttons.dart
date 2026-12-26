@@ -212,7 +212,7 @@ class _RefreshButtonState extends State<RefreshButton>
   Widget build(BuildContext context) {
     return GlassIconButton(
       onTap: widget.loading ? null : widget.onRefresh,
-      semanticLabel: '刷新全部信息',
+      semanticLabel: '刷新当前页面',
       child: RotationTransition(
         turns: _controller,
         child: const Icon(Icons.refresh_rounded),

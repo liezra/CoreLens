@@ -36,16 +36,16 @@
 | 模块 | 内容 |
 | --- | --- |
 | **Root 授权（SukiSU）** | 启动后自动调用 `su` 向 SukiSU Ultra 申请授权；显示等待指引，被拒绝/超时时提供原因和重新申请按钮；授权后显示管理器、版本与 UID 0。识别 SukiSU Ultra（`com.sukisu.ultra`）、KernelSU、APatch、Magisk 与通用 `su`。 |
-| **处理器** | SoC 型号、厂商、平台代号、指令集/ABI、核心数；实时峰值/平均频率、整体占用与 36 点占用趋势。**点按处理器卡片进入「处理器」页可查看全部核心**；每个核心显示在线状态、实时频率、占用率与使用条，**点按单个核心**可查看最高/最低频率、当前调频器（governor）、在线状态及解码后的 ARM CPU Part 型号。 |
+| **处理器** | SoC 型号、厂商、平台代号、指令集/ABI、核心数；概览页只显示静态规格，**点按处理器卡片进入「处理器」页**后才会开始实时采样（仅在该标签页可见且应用位于前台时运行，约 2.5 秒/次）：实时峰值/平均频率、整体占用与 36 点占用趋势。每个核心显示在线状态、实时频率、占用率与使用条，**点按单个核心**可查看最高/最低频率、当前调频器（governor）、在线状态及解码后的 ARM CPU Part 型号。 |
 | **内核** | 运行中内核版本、架构、构建号、编译时间、编译者、完整编译器字符串；可展开查看原始 `/proc/version`。 |
-| **内核编译配置** | 解析 `/proc/config.gz`（并尝试 `/boot/config-*`、`/proc/config`），显示编译时 CONFIG 的「内置 / 模块 / 已设置 / 未启用」状态；支持实时搜索与「全部 / 已启用 / 未启用」筛选，点按配置项复制名称。 |
+| **内核编译配置** | 首次进入配置搜索时读取一次并缓存。解析 `/proc/config.gz`（并尝试 `/boot/config-*`、`/proc/config`），显示编译时 CONFIG 的「内置 / 模块 / 已设置 / 未启用」状态；支持实时搜索与「全部 / 已启用 / 未启用」筛选，点按配置项复制名称。 |
 | **Android 与设备** | Android 版本、API 级别、安全补丁、HyperOS 版本号（如 `HyperOS 4.0 · OS4.0.100.1.XFRCNXM`）、构建指纹；设备市场名称、型号、设备代号、平台代号、品牌、制造商、产品名称、硬件平台。 |
 | **启动与安全** | `ro.boot.verifiedbootstate`、Bootloader 锁定状态、`vbmeta.device_state`、`dm-verity` 模式。 |
-| **分区** | 枚举 `by-name` 物理分区与 `device-mapper` 逻辑分区；按真实设备节点去重并优先使用 mapper 名称；补充已挂载但不在 mapper 中的 dm 设备；显示文件系统、物理/逻辑、挂载点、大小、已用/可用、只读属性、挂载选项与设备节点。 |
+| **分区** | 首次进入分区标签页时扫描一次并缓存。枚举 `by-name` 物理分区与 `device-mapper` 逻辑分区；按真实设备节点去重并优先使用 mapper 名称；补充已挂载但不在 mapper 中的 dm 设备；显示文件系统、物理/逻辑、挂载点、大小、已用/可用、只读属性、挂载选项与设备节点。 |
 | **分区健康** | 综合文件系统错误计数（ext4 `errors_count`）、eMMC `life_time` / `pre_eol_info`、存储控制器健康与状态属性（内核暴露时）以及挂载/只读信息，给出「正常 / 注意 / 异常」与说明。 |
 | **分区备份** | 点按任意分区，底部面板显示详情与「开始备份」；通过 `su` + `dd` 将整个分区备份为原始 `.img` 到 `Download/CoreLens/Backups/`。包含剩余空间预检（额外预留 32 MB）、实时进度/速度/耗时、取消、`dd` 退出码检查、精确大小校验、失败/取消时清理不完整文件。 |
-| **HyperOS 4 柔光玻璃 UI** | 环境色缓慢流动的极光背景、真实 `BackdropFilter` 模糊玻璃、带棱镜色边的渐变描边、掠过玻璃的移动高光、Root 申请页的呼吸/环绕镜头动画、数值平滑过渡、占用环、趋势线、错峰入场动画和按压缩放反馈。自动跟随系统深色模式；极光背景与授权页镜头动画会遵循系统「减少动画」设置。 |
-| **隐私** | Release APK **没有 `INTERNET` 权限**，无统计、广告、崩溃上报或网络代码；不申请存储权限，所有读取与备份写入均通过本机 Root shell 完成。 |
+| **HyperOS 4 柔光玻璃 UI** | 静态柔光极光、更低不透明度的真实 `BackdropFilter` 玻璃、`BackdropGroup` 共享模糊、棱镜色渐变描边与静态高光。底部是仅图标的紧凑图片式悬浮玻璃 Dock（由 `assets/images/dock_glass_*.png` 提供材质）。Root 申请页保留镜头动画；数值、占用环和趋势线有短促平滑过渡，错峰入场和按压缩放反馈保留。自动跟随系统深色模式。 |
+| **隐私** | Release APK **没有 `INTERNET` 权限**，无统计、广告、崩溃上报或网络代码；不申请存储权限，所有数据只在本机处理。CPU 采样优先由应用进程直接读取 procfs/sysfs，其余系统读取与备份写入通过本机 Root shell 完成。 |
 
 ## 截图
 
@@ -72,20 +72,23 @@
 更多截图（包含 `06b_device_details.png`、`06_device.png` 等）位于
 [`docs/screenshots`](docs/screenshots)。
 
+所有主界面截图底部都可见新的图片式 Dock：仅显示图标，选中项使用主题色，
+下方的小圆点标记当前标签页。
+
 ## 下载
 
 前往 **[GitHub Releases](https://github.com/liezra/CoreLens/releases/latest)** 下载：
 
 | 资产 | 适用设备 |
 | --- | --- |
-| `CoreLens-1.0.0-arm64-v8a.apk` | **推荐**。绝大多数 HyperOS 4 / 现代 Android 手机（`arm64-v8a`），体积更小。 |
-| `CoreLens-1.0.0-universal.apk` | 同时包含 `arm64-v8a`、`armeabi-v7a`、`x86_64`，兼容性最好。 |
+| `CoreLens-1.0.1-arm64-v8a.apk` | **推荐**。绝大多数 HyperOS 4 / 现代 Android 手机（`arm64-v8a`），体积更小。 |
+| `CoreLens-1.0.1-universal.apk` | 同时包含 `arm64-v8a`、`armeabi-v7a`、`x86_64`，兼容性最好。 |
 
-**v1.0.0 SHA-256**
+**v1.0.1 SHA-256**
 
 ```text
-c914918188b6188aa1bdf040e6ddfa24fc8e584f2a7327e27b6030443bfae304  CoreLens-1.0.0-arm64-v8a.apk
-600164174aa884c9180420f6a743dd9c6b74972c73a4e0cd4dfa25b09788cef6  CoreLens-1.0.0-universal.apk
+14e44b55e6b5459c3236a48f27bd85642fabc30727ef71af1f7b9736f2aca5ea  CoreLens-1.0.1-arm64-v8a.apk
+232b21b078533d50d0a90dee5d2a87cbb444627a2904ef9b7ca60b2850765792  CoreLens-1.0.1-universal.apk
 ```
 
 发布签名证书 SHA-256：`85:56:60:84:65:6D:30:B4:92:D4:8F:30:77:5F:53:DB:58:60:51:02:D2:C5:92:8A:85:1F:EB:E8:43:A4:F9:B2`。
@@ -97,7 +100,8 @@ APK 使用发布密钥签名；仓库不包含该密钥。
 2. 安装并打开 **CoreLens**。
 3. 启动后会立即弹出 **SukiSU** 的 Root 授权请求，请选择「允许」。稍等几秒，设备信息会填充到界面。
 4. 若没有看到弹窗：打开 **SukiSU 管理器 → 超级用户**，允许 CoreLens，然后回到 CoreLens 点击「重新申请授权」。
-5. 首次实时频率/占用数据会在约 0.3 秒内出现，之后每 1.5 秒刷新。
+5. 启动后只读取设备与内核静态信息；进入「处理器」页后开始实时采样，约 0.3 秒内出数，之后约每 2.5 秒更新一次。
+6. 内核配置与分区在首次打开时各自扫描一次并缓存；右上角刷新按钮只重新读取当前标签页。
 
 **系统要求：** Android 8.0+（API 26+），已通过 SukiSU Ultra（主要适配目标）、KernelSU、APatch 或 Magisk 获得可用的 `su`。没有 Root 的设备只能停留在授权说明页。
 
@@ -108,15 +112,16 @@ APK 使用发布密钥签名；仓库不包含该密钥。
 - 「实时脉冲」卡片显示整体占用环、最高活动核心频率、平均频率、在线核心数与占用趋势。
 - 「各核心」列表按核心编号排序；点按任意核心打开详情底部面板，查看最高/最低频率、调频器、在线状态和 CPU Part。
 - CPU Part 名称来自 Linux 内核 `arch/arm64/include/asm/cputype.h` 的 ARM MIDR 表；未识别的 part（例如部分厂商自定义核心）会保留十六进制编号并尽量显示厂商。
+- 实时采样只在「处理器」页可见且应用处于前台时运行；离开该页或切到后台会停止，返回时重新采样。采样优先直接读取 `/proc/stat` 与 cpufreq sysfs，SELinux 拒绝时自动回退到 `su`。
 
 ### 内核与 config
 - 底部导航选择「内核」。顶部卡片显示版本，向下滚动可见「编译信息」与原始 `/proc/version`（可展开）。
-- 在「编译时内核配置」卡片中点击搜索栏进入全屏配置页；输入关键词（如 `SUSFS`、`KSU`、`BPF`）即可实时过滤。
+- 在「编译信息」下方点击「搜索内核编译配置…」进入全屏配置页；首次进入时读取配置，之后本次会话内复用缓存。输入关键词（如 `SUSFS`、`KSU`、`BPF`）即可实时过滤。
 - 配置来源：优先 `/proc/config.gz`；若内核未启用 `CONFIG_IKCONFIG_PROC` 而不可用，会明确提示，并尝试 `/boot/config-*` 与 `/proc/config`。
 - 点按任意配置行可复制 `CONFIG_*` 名称。
 
 ### 分区与备份
-- 底部导航选择「分区」；可按名称、文件系统、挂载点搜索，并按「全部 / 已挂载 / 物理 / 逻辑」筛选。
+- 底部导航选择「分区」；首次进入时扫描分区并缓存。可按名称、文件系统、挂载点搜索，并按「全部 / 已挂载 / 物理 / 逻辑」筛选。
 - 点按分区卡片打开底部面板，查看占用、健康评估、文件系统、类型、设备节点、挂载选项等。
 - 「开始备份」会检查剩余空间并写入：
   `/storage/emulated/0/Download/CoreLens/Backups/CoreLens_<分区名>_<时间戳>.img`
@@ -125,14 +130,24 @@ APK 使用发布密钥签名；仓库不包含该密钥。
 - 已挂载分区属于**热备份**，镜像可能包含尚未落盘的数据；应用只负责生成原始镜像，**不提供恢复功能**，写回需在 Recovery 或 Root 下自行完成。
 - 健康评估是尽力而为：许多内核不向用户态暴露 SMART/寿命信息；「正常」只表示在可观察信号中未发现异常，不等同于厂商诊断结论。
 
+## 性能与采样策略
+
+- **启动只读取静态报告**：设备、内核与处理器型号等信息读取一次；内核配置与分区不会在后台启动。
+- **懒加载并缓存**：内核配置在首次进入配置搜索时扫描，分区在首次进入分区页时扫描；之后在本次会话内复用，切换标签页不会重扫。失败或配置不可用时可使用页面内重试。
+- **按可见性采样 CPU**：只有「处理器」页可见且应用处于前台时才启动采样；离开标签页或切到后台立即停止并释放临时历史。采样间隔为 2.5 秒，优先直接读取 procfs/sysfs，无权限时才回退到 `su`。
+- **顶部刷新只作用于当前页**：概览/内核/设备重读静态报告，处理器页重新开始采样，分区页重新扫描分区。
+- **静态背景与静态高光**：移除了持续运行的极光动画和卡片扫光动画；后台模糊通过 `BackdropGroup` 共享，Dock 使用静态玻璃图片资源。
+- **更短的过渡**：数值、占用环与占用条动画缩短到约 0.3–0.4 秒，避免长时间重绘。
+
 ## 设计说明
 
 CoreLens 的视觉方向参考 HyperOS 4 的「柔光玻璃」语言：
 
-- **环境光晕**：缓慢漂移的蓝、紫、桃、薄荷色光斑位于所有内容之下，玻璃卡片通过真实的 `BackdropFilter` 模糊和折射感边缘采样背景色。
-- **柔光玻璃材质**：半透明渐变填充、带棱镜色边缘的 1 px 渐变描边、柔和阴影和沿卡片缓慢扫过的镜面高光。
-- **层次与呼吸感**：异形圆角、主卡片/列表卡片不同的透明度与模糊层级、悬浮玻璃底部导航。
-- **克制的动效**：呼吸/旋转镜头、数值数字平滑滚动、占用环与趋势线插值、错峰入场、按压缩放和触感反馈；同时尊重系统「减少动画」。
+- **环境光晕**：静态的蓝、紫、桃、薄荷色光斑位于所有内容之下，玻璃卡片通过真实的 `BackdropFilter` 模糊和折射感边缘采样背景色。
+- **柔光玻璃材质**：更低不透明度的半透明渐变填充、带棱镜色边缘的 1 px 渐变描边、柔和阴影和静态斜向高光。
+- **层次**：异形圆角、大卡片与列表卡片不同的填充浓度；所有非 dense 玻璃统一 24 dp 模糊，并通过 `BackdropGroup` 共享 backdrop capture。
+- **图片式 Dock**：底部悬浮栏为 304 × 76 逻辑像素的紧凑 pill，由 `tool/branding/generate_dock_assets.py` 生成的 4× 玻璃图片提供材质（浅色/深色各一张），图标与选中指示由 Flutter 叠加。Dock 不叠加实时模糊，避免额外的全屏 backdrop 成本。
+- **克制的动效**：Root 申请页保留呼吸/旋转镜头、数值数字平滑滚动、占用环与趋势线插值、错峰入场、按压缩放和触感反馈；同时尊重系统「减少动画」。
 - **自动深色模式**：跟随系统切换，独立设计暗色环境光和深色玻璃。
 
 > CoreLens 与小米 / HyperOS 官方无隶属关系。这里没有使用 HyperOS 的私有材质 API 或系统资源；「柔光玻璃」视觉是用 Flutter 自行实现的风格化近似，并非系统原生「高级材质」的逐像素复刻。
@@ -140,7 +155,7 @@ CoreLens 的视觉方向参考 HyperOS 4 的「柔光玻璃」语言：
 ## 隐私与安全
 
 - Release APK 不声明 `INTERNET` 权限；没有分析/广告/遥测依赖，也不发起任何网络请求。
-- 所有系统读取通过本机 `su` 执行只读命令；备份通过 `su` 调用 `dd` 写入 Downloads 目录。
+- 静态报告、内核配置、分区与备份通过本机 `su` 执行只读命令；CPU 实时采样优先由应用进程直接读取 `/proc/stat` 与 cpufreq sysfs，无法读取时回退到 `su`。备份通过 `su` 调用 `dd` 写入 Downloads 目录。
 - 原始分区镜像可能包含**高度敏感数据**（账号、密钥、通信内容、调制解调器数据等），且卸载应用不会删除这些文件。请自行加密、转移或删除。
 - 解锁 Bootloader、刷入自定义内核和使用 Root 均存在风险；对分区执行写回操作可能导致设备无法启动。请先备份重要数据并确认自己了解相关风险。
 - 完整说明见 [PRIVACY.md](PRIVACY.md)。
@@ -199,20 +214,24 @@ cp android/key.properties.example android/key.properties
 
 ## 验证与测试
 
-本仓库包含 **53 个自动化测试**（全部通过）以及一套视觉预览生成工具：
+本仓库包含 **59 个自动化测试**（全部通过）以及一套视觉预览生成工具：
 
 - **解析器与数据测试**：CPU `/proc/stat` 采样合并与离线核心、内核 config
   解析/搜索/不可用状态、系统属性/CPUINFO/内核版本解析、分区列表/健康评估/
   重复项/合成 dm 设备、格式化与 CPU Part 映射。
 - **Shell 脚本语法测试**：Root 授权、系统信息、CPU 采样、内核配置、分区枚举
   与备份取消脚本均用 `sh -n` 校验。
-- **服务测试**：Root 后端、AppController 授权/拒绝重试/刷新、备份空间检查、
-  成功/取消/失败、大小不一致校验、清理不完整镜像、`dd` 退出码处理。
-- **Widget 测试**：启动授权流程、Root 信息面板、五个标签页、内核 config 搜索
-  与筛选、核心详情、分区搜索/筛选、完整的分区备份流程；并在 390 × 844
-  逻辑视口、无界面测试字体下检查溢出。
+- **服务测试**：Root 后端、AppController 授权/拒绝重试/刷新、懒加载与一次性
+  缓存、CPU 仅处理器页/前台采样、离开页面与后台暂停、当前页刷新、直接 CPU
+  读取优先与 `su` 回退、备份空间检查、成功/取消/失败、大小不一致校验、清理
+  不完整镜像、`dd` 退出码处理。
+- **Widget 测试**：启动授权流程、Root 信息面板、五个标签页、静态概览处理器卡、
+  进入处理器页后才启动采样、内核 config 首次打开加载与搜索/筛选、核心详情、
+  分区首次扫描/搜索/筛选、完整的分区备份流程；并在 390 × 844 逻辑视口、
+  无界面测试字体下检查溢出。
 - **视觉预览**：`tool/screenshots/screenshot_test.dart` 使用 Noto Sans SC /
-  Noto Sans Mono / Material Icons 字体和演示数据生成 `docs/screenshots/*.png`。
+  Noto Sans Mono / Material Icons 字体和演示数据生成 `docs/screenshots/*.png`
+  （8 组预览、12 张截图）。
   参见 [tool/screenshots/README.md](tool/screenshots/README.md)。
 
 ```bash
@@ -220,6 +239,8 @@ flutter analyze
 flutter test
 # 可选：重新生成文档截图（需要字体，见 tool/screenshots/README.md）
 flutter test tool/screenshots/screenshot_test.dart
+# 可选：重新生成 Dock 玻璃图片（需要 Pillow）
+python3 tool/branding/generate_dock_assets.py
 ```
 
 ### 已知限制（如实说明）
@@ -233,7 +254,10 @@ flutter test tool/screenshots/screenshot_test.dart
 - 健康状态依赖内核暴露的错误计数/闪存寿命/存储健康属性；UFS 与部分 eMMC 设备
   可能只暴露很少信息。
 - 分区热备份不保证文件系统一致性；应用不提供恢复功能。
-- 仅支持竖屏。锁定横屏需求不在 1.0.0 范围内。
+- CPU 直接读取路径在开发机的 Linux `/proc/stat` 与 sysfs 上验证通过；不同 Android
+  厂商的 SELinux 策略可能直接拒绝应用进程读取，此时会自动回退 `su`。真机上的
+  功耗与帧率改进尚未实测。
+- 仅支持竖屏。
 
 ## 项目结构
 
@@ -249,17 +273,20 @@ lib/
     shell_commands.dart     只读 Shell 脚本与备份终止脚本
     system_report_parser.dart
     cpu_parsers.dart / cpu_monitor.dart
+    cpu_direct_reader.dart  直接读取 /proc/stat 与 cpufreq（失败回退 su）
     kernel_config_parser.dart
     partition_parser.dart   by-name/mapper 合并、挂载/df 解析、健康评估
     backup_service.dart     空间预检、dd 备份、进度/取消/校验
-    app_controller.dart     授权流程与各数据区段状态
+    app_controller.dart     授权流程、按区段懒加载与 CPU 可见性控制
   ui/
     pages/                  授权门、主壳层、概览、处理器、内核、配置、设备、分区
-    widgets/                玻璃卡片、极光背景、动画控件、搜索框、按钮等
+    widgets/                玻璃卡片、静态极光背景、动画控件、搜索框、按钮等
 test/                       单元/服务/Widget 测试与测试夹具、Fake 后端
 tool/
   branding/generate_icons.py  图标与自适应图标层生成（Pillow）
+  branding/generate_dock_assets.py  Dock 浅/深色玻璃图片生成（Pillow）
   screenshots/                 视觉预览与文档截图生成
+assets/images/               Dock 玻璃图片资源（4× 分辨率）
 android/                    Android 工程（Kotlin DSL、资源、签名示例）
 docs/                       截图与品牌资源
 ```

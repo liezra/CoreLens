@@ -1,7 +1,7 @@
 name: corelens
 description: "See beneath the glass: CPU, kernel, config and partitions, unlocked with root."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.14.4
@@ -18,3 +18,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/dock_glass_light.png
+    - assets/images/dock_glass_dark.png

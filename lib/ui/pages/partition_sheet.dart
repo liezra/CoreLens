@@ -25,10 +25,8 @@ Future<void> showPartitionSheet(
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: p.sheetBarrier,
-    builder: (context) => PartitionSheet(
-      controller: controller,
-      partition: partition,
-    ),
+    builder: (context) =>
+        PartitionSheet(controller: controller, partition: partition),
   );
 }
 
@@ -186,7 +184,6 @@ class _PartitionSheetState extends State<PartitionSheet> {
         padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + bottom),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: GlassCard(
-          blurSigma: 30,
           radius: 32,
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
           child: Column(
@@ -226,8 +223,9 @@ class _PartitionSheetState extends State<PartitionSheet> {
     final icon = info.kind == PartitionKind.logical
         ? Icons.layers_rounded
         : Icons.sd_storage_rounded;
-    final iconColor =
-        info.kind == PartitionKind.logical ? p.accentAlt : p.accent;
+    final iconColor = info.kind == PartitionKind.logical
+        ? p.accentAlt
+        : p.accent;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -238,22 +236,11 @@ class _PartitionSheetState extends State<PartitionSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '分区详情',
-                style: CoreType.caption(p).copyWith(
-                  fontSize: 10.5,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
                 info.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: CoreType.cardTitle(p).copyWith(
-                  fontSize: 20,
-                  letterSpacing: -0.4,
-                  height: 1.16,
-                ),
+                style: CoreType.cardTitle(p)
+                    .copyWith(fontSize: 20, letterSpacing: -0.4, height: 1.16),
               ),
               const SizedBox(height: 7),
               Wrap(
@@ -265,10 +252,7 @@ class _PartitionSheetState extends State<PartitionSheet> {
                     icon: Icons.folder_rounded,
                     color: p.accent,
                   ),
-                  MetaChip(
-                    label: info.kindLabel,
-                    icon: icon,
-                  ),
+                  MetaChip(label: info.kindLabel, icon: icon),
                   MetaChip(label: info.readOnlyLabel),
                 ],
               ),
@@ -304,7 +288,10 @@ class _PartitionSheetState extends State<PartitionSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('分区大小', style: CoreType.caption(p).copyWith(fontSize: 11)),
+                  Text(
+                    '分区大小',
+                    style: CoreType.caption(p).copyWith(fontSize: 11),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     formatBytes(info.sizeBytes),
@@ -331,10 +318,8 @@ class _PartitionSheetState extends State<PartitionSheet> {
             const Spacer(),
             Text(
               '${info.usagePercent}%',
-              style: CoreType.cardTitle(p).copyWith(
-                fontSize: 17,
-                fontFeatures: kTabularFigures,
-              ),
+              style: CoreType.cardTitle(p)
+                  .copyWith(fontSize: 17, fontFeatures: kTabularFigures),
             ),
           ],
         ),
@@ -439,11 +424,7 @@ class _PartitionSheetState extends State<PartitionSheet> {
             value: formatBytes(info.availableBytes),
             labelWidth: 78,
           ),
-        InfoRow(
-          label: '只读属性',
-          value: info.readOnlyLabel,
-          labelWidth: 78,
-        ),
+        InfoRow(label: '只读属性', value: info.readOnlyLabel, labelWidth: 78),
         InfoRow(
           label: '设备节点',
           value: info.devicePath,
@@ -477,19 +458,9 @@ class _PartitionSheetState extends State<PartitionSheet> {
             const IconOrb(icon: Icons.download_rounded, size: 36),
             const SizedBox(width: 11),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    '分区备份',
-                    style: CoreType.cardTitle(p).copyWith(fontSize: 16),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '原始磁盘镜像 (.img) · 写入 Downloads',
-                    style: CoreType.caption(p).copyWith(fontSize: 11),
-                  ),
-                ],
+              child: Text(
+                '分区备份',
+                style: CoreType.cardTitle(p).copyWith(fontSize: 16),
               ),
             ),
           ],
@@ -539,10 +510,8 @@ class _PartitionSheetState extends State<PartitionSheet> {
               const SizedBox(width: 8),
               Text(
                 '$percent%',
-                style: CoreType.cardTitle(p).copyWith(
-                  fontSize: 15.5,
-                  fontFeatures: kTabularFigures,
-                ),
+                style: CoreType.cardTitle(p)
+                    .copyWith(fontSize: 15.5, fontFeatures: kTabularFigures),
               ),
             ],
           ),
@@ -571,11 +540,7 @@ class _PartitionSheetState extends State<PartitionSheet> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 15,
-                  color: p.warning,
-                ),
+                Icon(Icons.warning_amber_rounded, size: 15, color: p.warning),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -590,9 +555,11 @@ class _PartitionSheetState extends State<PartitionSheet> {
           GhostButton(
             label: _cancelling ? '正在取消…' : '取消备份',
             icon: Icons.close_rounded,
-            onPressed: _cancelling ? null : () {
-              unawaited(_cancelBackup());
-            },
+            onPressed: _cancelling
+                ? null
+                : () {
+                    unawaited(_cancelBackup());
+                  },
           ),
         ],
       ),
@@ -627,7 +594,8 @@ class _PartitionSheetState extends State<PartitionSheet> {
     }
 
     final prep = _prep;
-    final error = _prepError ?? (prep != null && !prep.ready ? prep.error : null);
+    final error =
+        _prepError ?? (prep != null && !prep.ready ? prep.error : null);
     if (prep == null || !prep.ready) {
       final message = error ?? '暂时无法开始备份。';
       return Column(
@@ -715,7 +683,7 @@ class _PartitionSheetState extends State<PartitionSheet> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '镜像 ${formatBytes(prep.partitionBytes)} · 可用 ${formatBytes(prep.freeBytes)} · 已预留 32 MB 缓冲',
+                      '镜像 ${formatBytes(prep.partitionBytes)} · 可用 ${formatBytes(prep.freeBytes)}',
                       style: CoreType.caption(p).copyWith(fontSize: 10.8),
                     ),
                   ],
@@ -739,9 +707,9 @@ class _PartitionSheetState extends State<PartitionSheet> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                '备份会逐块读取整个分区。已挂载分区属于热备份，数据可能尚未完全落盘；'
-                '恢复需在 Recovery 或 Root 环境下手动写回，CoreLens 不提供恢复功能。',
-                style: CoreType.caption(p).copyWith(fontSize: 10.8, height: 1.5),
+                '热备份可能不一致，CoreLens 不提供恢复。',
+                style: CoreType.caption(p)
+                    .copyWith(fontSize: 10.8, height: 1.5),
               ),
             ),
           ],

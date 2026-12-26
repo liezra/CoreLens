@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_info.dart';
 import '../../models/system_report.dart';
 import '../../services/app_controller.dart';
 import '../../theme.dart';
@@ -39,7 +38,7 @@ class _DevicePageState extends State<DevicePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final bottom = MediaQuery.paddingOf(context).bottom + 112;
+    final bottom = MediaQuery.paddingOf(context).bottom + 100;
     final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
@@ -53,11 +52,7 @@ class _DevicePageState extends State<DevicePage>
             parent: AlwaysScrollableScrollPhysics(),
           ),
           children: <Widget>[
-            const PageHeading(
-              eyebrow: 'DEVICE',
-              title: '设备',
-              subtitle: '从 getprop、procfs 与 sysfs 读取当前设备型号、代号和系统版本信息。',
-            ),
+            const PageHeading(eyebrow: 'DEVICE', title: '设备'),
             const SizedBox(height: 20),
             if (report != null && reportError != null) ...<Widget>[
               StaleNotice(
@@ -72,11 +67,8 @@ class _DevicePageState extends State<DevicePage>
                   message: reportError,
                   onRetry: controller.retryReport,
                 )
-              else ...<Widget>[
-                const LoadingBlock(label: '正在读取设备与系统属性…', lines: 2),
-                const SizedBox(height: 14),
-                const LoadingBlock(label: '正在读取启动验证状态…', lines: 1),
-              ]
+              else
+                const LoadingBlock(label: '正在读取设备信息…', lines: 2)
             else
               _DeviceContent(
                 report: report,
@@ -265,22 +257,6 @@ class _DeviceContent extends StatelessWidget {
           ),
           key: const ValueKey<String>('device-platform'),
         ),
-        const SizedBox(height: 22),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(Icons.lock_rounded, size: 13, color: p.textTertiary),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                '${AppInfo.name} ${AppInfo.version} · ${AppInfo.packageId}',
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: CoreType.caption(p).copyWith(fontSize: 11),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -328,10 +304,8 @@ class _DeviceIdentityCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           'DEVICE',
-                          style: CoreType.caption(p).copyWith(
-                            fontSize: 10.5,
-                            letterSpacing: 0.5,
-                          ),
+                          style: CoreType.caption(p)
+                              .copyWith(fontSize: 10.5, letterSpacing: 0.5),
                         ),
                         const SizedBox(height: 4),
                         Text(

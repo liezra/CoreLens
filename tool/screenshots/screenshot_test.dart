@@ -54,7 +54,9 @@ Future<void> _loadFonts() async {
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   final iconCandidates = <File>[
     if (flutterRoot != null && flutterRoot.isNotEmpty)
-      File('$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'),
+      File(
+        '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ),
     File(
       '../.toolchain/flutter/bin/cache/artifacts/material_fonts/'
       'MaterialIcons-Regular.otf',
@@ -110,10 +112,7 @@ Future<({GlobalKey key, AppController controller})> _startApp(
   FakeRootBackend? fake,
   bool waitForLoad = true,
 }) async {
-  final controller = AppController(
-    backend: fake ?? _demoBackend(),
-    cpuInterval: const Duration(milliseconds: 1500),
-  );
+  final controller = AppController(backend: fake ?? _demoBackend());
   final key = GlobalKey();
   await tester.pumpWidget(
     RepaintBoundary(
@@ -122,21 +121,31 @@ Future<({GlobalKey key, AppController controller})> _startApp(
     ),
   );
   await tester.pump();
+  await tester.runAsync(() async {
+    for (final asset in const <String>[
+      'assets/images/dock_glass_light.png',
+      'assets/images/dock_glass_dark.png',
+    ]) {
+      final context = key.currentContext;
+      if (context == null) return;
+      await precacheImage(AssetImage(asset), context);
+    }
+  });
+  await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
   if (waitForLoad) {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(milliseconds: 300));
-    // Let the live CPU sparkline collect a meaningful history.
-    for (var i = 0; i < 210; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.pump(const Duration(milliseconds: 700));
   }
   return (key: key, controller: controller);
 }
 
-Future<void> _settle(WidgetTester tester, {int count = 7, int stepMs = 100}) async {
+Future<void> _settle(
+  WidgetTester tester, {
+  int count = 7,
+  int stepMs = 100,
+}) async {
   for (var i = 0; i < count; i++) {
     await tester.pump(Duration(milliseconds: stepMs));
   }
@@ -166,6 +175,14 @@ Future<void> _tapNav(WidgetTester tester, String id) async {
   await tester.tap(find.byKey(ValueKey<String>('nav-$id')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 620));
+  await _settle(tester, count: 8);
+}
+
+/// Pumps enough virtual time to fill the CPU history with ~25 samples.
+Future<void> _seedCpuHistory(WidgetTester tester, {int samples = 24}) async {
+  for (var i = 0; i < samples; i++) {
+    await tester.pump(const Duration(milliseconds: 2600));
+  }
   await _settle(tester, count: 8);
 }
 
@@ -200,6 +217,7 @@ void main() {
     _configureView(tester);
     final app = await _startApp(tester);
     await _tapNav(tester, 'cpu');
+    await _seedCpuHistory(tester);
     await _capture(tester, app.key, '02_cpu.png');
 
     await tester.drag(
@@ -222,7 +240,7 @@ void main() {
       const Offset(0, -900),
     );
     await _settle(tester, count: 8);
-    final launcher = find.textContaining('搜索 41 项内核配置');
+    final launcher = find.text('搜索内核编译配置…');
     if (launcher.evaluate().isEmpty) {
       await tester.drag(
         find.byKey(const ValueKey<String>('kernel-list')),
@@ -236,6 +254,7 @@ void main() {
     await tester.tap(launcher);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
+    await _settle(tester, count: 3);
     await tester.enterText(find.byType(TextField), 'SUSFS');
     await tester.pump(const Duration(milliseconds: 180));
     await _capture(tester, app.key, '05_kernel_config.png');
@@ -306,6 +325,7 @@ void main() {
     _configureView(tester, brightness: Brightness.dark);
     final app = await _startApp(tester);
     await _tapNav(tester, 'cpu');
+    await _seedCpuHistory(tester);
     await tester.drag(
       find.byKey(const ValueKey<String>('cpu-list')),
       const Offset(0, -420),

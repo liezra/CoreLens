@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +26,15 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
   late final TextEditingController _searchController = TextEditingController();
   KernelConfigFilter _filter = KernelConfigFilter.all;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(widget.controller.ensureKernelConfigLoaded());
+    });
+  }
 
   @override
   void dispose() {
@@ -82,17 +93,19 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
                 final state = controller.kernelConfig;
                 final config = state.value;
                 final available = config != null && config.available;
-                final entries = available ? config.entries : const <KernelConfigEntry>[];
+                final entries = available
+                    ? config.entries
+                    : const <KernelConfigEntry>[];
                 final filtered = available
                     ? filterKernelConfig(entries, _query, filter: _filter)
                     : const <KernelConfigEntry>[];
                 final subtitle = available
                     ? '${config.sourceLabel} · 显示 ${filtered.length} / ${config.total} 项'
                     : config != null
-                        ? '编译时配置不可用'
-                        : state.error != null
-                            ? '读取失败'
-                            : '正在读取…';
+                    ? '编译时配置不可用'
+                    : state.error != null
+                    ? '读取失败'
+                    : '正在读取…';
 
                 return Column(
                   children: <Widget>[
@@ -108,7 +121,10 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 const SizedBox(height: 2),
-                                Text('KERNEL CONFIG', style: CoreType.eyebrow(p)),
+                                Text(
+                                  'KERNEL CONFIG',
+                                  style: CoreType.eyebrow(p),
+                                ),
                                 const SizedBox(height: 4),
                                 Text(
                                   '内核编译配置',
@@ -143,7 +159,7 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
                         padding: const EdgeInsets.fromLTRB(20, 15, 20, 0),
                         child: GlassSearchField(
                           controller: _searchController,
-                          hintText: '搜索 ${config.total} 项配置，例如 CONFIG_IKCONFIG',
+                          hintText: '搜索 ${config.total} 项配置…',
                           onChanged: _handleQueryChanged,
                           onClear: _clearSearch,
                         ),
@@ -159,12 +175,15 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
                               label: '全部',
                               count: config.total,
                               selected: _filter == KernelConfigFilter.all,
-                              onTap: () =>
-                                  setState(() => _filter = KernelConfigFilter.all),
+                              onTap: () => setState(
+                                () => _filter = KernelConfigFilter.all,
+                              ),
                             ),
                             const SizedBox(width: 8),
                             _ConfigFilterChip(
-                              key: const ValueKey<String>('config-filter-enabled'),
+                              key: const ValueKey<String>(
+                                'config-filter-enabled',
+                              ),
                               label: '已启用',
                               count: config.enabledCount,
                               selected: _filter == KernelConfigFilter.enabled,
@@ -174,7 +193,9 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
                             ),
                             const SizedBox(width: 8),
                             _ConfigFilterChip(
-                              key: const ValueKey<String>('config-filter-disabled'),
+                              key: const ValueKey<String>(
+                                'config-filter-disabled',
+                              ),
                               label: '未启用',
                               count: config.disabledCount,
                               selected: _filter == KernelConfigFilter.disabled,
@@ -228,9 +249,7 @@ class _KernelConfigPageState extends State<KernelConfigPage> {
       }
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        children: const <Widget>[
-          LoadingBlock(label: '正在解压 /proc/config.gz…', lines: 2),
-        ],
+        children: const <Widget>[LoadingBlock(label: '正在读取内核配置…', lines: 2)],
       );
     }
 
@@ -516,10 +535,7 @@ class _HighlightedConfigName extends StatelessWidget {
       spans.add(
         TextSpan(
           text: name.substring(index, end),
-          style: TextStyle(
-            color: highlightColor,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(color: highlightColor, fontWeight: FontWeight.w800),
         ),
       );
       start = end;

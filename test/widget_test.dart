@@ -59,82 +59,104 @@ Future<void> _disposeApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('boots into the glass overview, opens root info and core details',
-      (tester) async {
-    final fake = FakeRootBackend();
-    final controller = await _pumpApp(tester, fake);
+  testWidgets(
+    'boots into the glass overview, opens root info and core details',
+    (tester) async {
+      final fake = FakeRootBackend();
+      final controller = await _pumpApp(tester, fake);
 
-    expect(controller.phase, RootPhase.granted);
-    expect(fake.grantCalls, 1);
-    expect(find.text('设备一览'), findsOneWidget);
-    expect(find.text('Xiaomi 14 Pro'), findsWidgets);
-    expect(find.text('HyperOS 4.0'), findsWidgets);
-    expect(find.text('SM8650-AB'), findsOneWidget);
-    expect(find.text('SukiSU'), findsOneWidget);
-    expect(find.text('2.80 GHz'), findsWidgets);
+      expect(controller.phase, RootPhase.granted);
+      expect(fake.grantCalls, 1);
+      expect(find.text('设备一览'), findsOneWidget);
+      expect(find.text('Xiaomi 14 Pro'), findsWidgets);
+      expect(find.text('HyperOS 4.0'), findsWidgets);
+      expect(find.text('SM8650-AB'), findsOneWidget);
+      expect(find.text('SukiSU'), findsOneWidget);
+      expect(find.textContaining('3.30 GHz'), findsWidgets);
+      expect(fake.kernelConfigCalls, 0);
+      expect(fake.partitionCalls, 0);
+      expect(controller.cpu.running, isFalse);
+      expect(controller.cpu.snapshot, isNull);
 
-    // Root chip opens the authorization details sheet.
-    await tester.tap(find.text('SukiSU'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('Root 权限已授权'), findsOneWidget);
-    expect(find.textContaining('ksud 4.3.0-r2'), findsOneWidget);
-    expect(find.text('Root UID'), findsOneWidget);
-    await tester.tap(find.text('完成'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('Root 权限已授权'), findsNothing);
+      // Root chip opens the authorization details sheet.
+      await tester.tap(find.text('SukiSU'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('Root 权限已授权'), findsOneWidget);
+      expect(find.textContaining('ksud 4.3.0-r2'), findsOneWidget);
+      expect(find.text('Root UID'), findsOneWidget);
+      await tester.tap(find.text('完成'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('Root 权限已授权'), findsNothing);
 
-    await _switchTab(tester, 'cpu');
-    expect(find.text('实时脉冲'), findsOneWidget);
-    expect(find.text('各核心'), findsOneWidget);
-    expect(find.text('核心 0'), findsOneWidget);
-    expect(find.text('核心 7'), findsOneWidget);
-    expect(find.textContaining('超大核'), findsWidgets);
+      await _switchTab(tester, 'cpu');
+      expect(find.text('实时脉冲'), findsOneWidget);
+      expect(find.text('实时'), findsOneWidget);
+      await _pumpFrames(tester, count: 4, stepMs: 100);
+      expect(find.textContaining('2.80 GHz'), findsWidgets);
+      expect(find.text('各核心'), findsOneWidget);
+      expect(find.text('核心 0'), findsOneWidget);
+      expect(find.text('核心 7'), findsOneWidget);
+      expect(find.textContaining('超大核'), findsWidgets);
+      expect(controller.cpu.running, isTrue);
+      expect(controller.cpu.snapshot, isNotNull);
+      expect(fake.kernelConfigCalls, 0);
+      expect(fake.partitionCalls, 0);
 
-    await tester.ensureVisible(find.text('核心 0'));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('核心 0'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('CPU Part'), findsOneWidget);
-    expect(find.text('Cortex-X4 · 0xd82'), findsOneWidget);
-    expect(find.text('最高频率'), findsOneWidget);
-    expect(find.text('最低频率'), findsOneWidget);
-    expect(find.text('调频器'), findsOneWidget);
+      await tester.ensureVisible(find.text('核心 0'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('核心 0'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('CPU Part'), findsOneWidget);
+      expect(find.text('Cortex-X4 · 0xd82'), findsOneWidget);
+      expect(find.text('最高频率'), findsOneWidget);
+      expect(find.text('最低频率'), findsOneWidget);
+      expect(find.text('调频器'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('关闭'));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('关闭'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('CPU Part'), findsNothing);
+      await tester.ensureVisible(find.text('关闭'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('关闭'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('CPU Part'), findsNothing);
 
-    await _disposeApp(tester);
-  });
+      await _switchTab(tester, 'overview');
+      expect(controller.cpu.running, isFalse);
+      expect(controller.cpu.snapshot, isNull);
 
-  testWidgets('kernel config search, filters and empty state work',
-      (tester) async {
+      await _disposeApp(tester);
+    },
+  );
+
+  testWidgets('kernel config search, filters and empty state work', (
+    tester,
+  ) async {
     final fake = FakeRootBackend();
     await _pumpApp(tester, fake);
 
     await _switchTab(tester, 'kernel');
     expect(find.text('编译信息'), findsOneWidget);
+    expect(fake.kernelConfigCalls, 0);
 
     await tester.drag(
       find.byKey(const ValueKey<String>('kernel-list')),
       const Offset(0, -700),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    final launcher = find.textContaining('搜索 41 项内核配置');
+    final launcher = find.text('搜索内核编译配置…');
     expect(launcher, findsOneWidget);
+    expect(fake.kernelConfigCalls, 0);
     await tester.ensureVisible(launcher);
     await tester.pump(const Duration(milliseconds: 150));
     await tester.tap(launcher);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 520));
+    await _pumpFrames(tester, count: 4, stepMs: 100);
 
     expect(find.text('内核编译配置'), findsOneWidget);
+    expect(fake.kernelConfigCalls, 1);
     final field = find.byType(TextField);
     expect(field, findsOneWidget);
 
@@ -170,12 +192,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 520));
     expect(find.text('编译信息'), findsOneWidget);
     expect(find.text('内核编译配置'), findsNothing);
+    expect(fake.kernelConfigCalls, 1);
 
     await _disposeApp(tester);
   });
 
-  testWidgets('device page exposes model, codename and boot security',
-      (tester) async {
+  testWidgets('device page exposes model, codename and boot security', (
+    tester,
+  ) async {
     final fake = FakeRootBackend();
     await _pumpApp(tester, fake);
 
@@ -210,8 +234,10 @@ void main() {
   testWidgets('partitions can be searched and filtered', (tester) async {
     final fake = FakeRootBackend();
     await _pumpApp(tester, fake);
+    expect(fake.partitionCalls, 0);
 
     await _switchTab(tester, 'partitions');
+    expect(fake.partitionCalls, 1);
     expect(find.text('40 个分区'), findsOneWidget);
     expect(find.text('8 逻辑分区'), findsOneWidget);
 
@@ -245,11 +271,16 @@ void main() {
       findsOneWidget,
     );
 
+    await _switchTab(tester, 'overview');
+    await _switchTab(tester, 'partitions');
+    expect(fake.partitionCalls, 1);
+
     await _disposeApp(tester);
   });
 
-  testWidgets('partition sheet can back up a raw partition end to end',
-      (tester) async {
+  testWidgets('partition sheet can back up a raw partition end to end', (
+    tester,
+  ) async {
     final fake = FakeRootBackend();
     await _pumpApp(tester, fake);
 
@@ -270,7 +301,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('分区详情'), findsWidgets);
     expect(find.text('健康评估'), findsOneWidget);
     expect(find.text('目标文件'), findsOneWidget);
 
@@ -296,13 +326,15 @@ void main() {
     await tester.tap(closeIcon);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('分区详情'), findsNothing);
+    expect(find.text('健康评估'), findsNothing);
+    expect(closeIcon, findsNothing);
 
     await _disposeApp(tester);
   });
 
-  testWidgets('denied root access shows guidance and can be retried',
-      (tester) async {
+  testWidgets('denied root access shows guidance and can be retried', (
+    tester,
+  ) async {
     final fake = FakeRootBackend(
       grantResults: <RootGrant>[
         const RootGrant.denied('测试拒绝：请在 SukiSU 中允许 CoreLens'),

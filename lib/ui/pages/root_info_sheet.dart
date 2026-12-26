@@ -6,10 +6,7 @@ import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
 
-Future<void> showRootInfoSheet(
-  BuildContext context,
-  AppController controller,
-) {
+Future<void> showRootInfoSheet(BuildContext context, AppController controller) {
   final p = CorePalette.of(context);
   return showModalBottomSheet<void>(
     context: context,
@@ -34,7 +31,6 @@ class RootInfoSheet extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + bottom),
       child: GlassCard(
-        blurSigma: 30,
         radius: 32,
         padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
         child: Column(
@@ -79,21 +75,13 @@ class RootInfoSheet extends StatelessWidget {
               children: <Widget>[
                 InfoRow(
                   label: '授权管理器',
-                  value: (grant?.manager ?? '—').isEmpty
-                      ? '—'
-                      : grant!.manager,
+                  value: (grant?.manager ?? '—').isEmpty ? '—' : grant!.manager,
                 ),
                 if (version.isNotEmpty)
                   InfoRow(label: '管理器版本', value: version, mono: true),
                 const InfoRow(label: 'Root UID', value: '0'),
                 const InfoRow(label: '调用方式', value: 'su -c', mono: true),
               ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'CoreLens 仅在读取系统信息、内核配置和分区时调用 su 执行只读命令。'
-              '授权由 SukiSU 管理器完全控制，可随时撤销。',
-              style: CoreType.caption(p),
             ),
             const SizedBox(height: 18),
             GhostButton(

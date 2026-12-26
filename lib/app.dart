@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'services/app_controller.dart';
+import 'services/cpu_direct_reader.dart';
 import 'services/root_backend.dart';
 import 'theme.dart';
 import 'ui/pages/root_gate.dart';
@@ -16,8 +17,12 @@ class CoreLensApp extends StatefulWidget {
 }
 
 class _CoreLensAppState extends State<CoreLensApp> {
-  late final AppController _controller = widget.controller ??
-      AppController(backend: const RealRootBackend());
+  late final AppController _controller =
+      widget.controller ??
+      AppController(
+        backend: const RealRootBackend(),
+        cpuReader: const FileCpuReader(),
+      );
 
   @override
   void dispose() {

@@ -15,7 +15,7 @@ class AnimatedValueText extends StatelessWidget {
     required this.format,
     this.style,
     this.textAlign = TextAlign.start,
-    this.duration = const Duration(milliseconds: 650),
+    this.duration = const Duration(milliseconds: 320),
     this.maxLines = 1,
   });
 
@@ -68,7 +68,7 @@ class UsageRing extends StatelessWidget {
     final p = CorePalette.of(context);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: clamp01(value / 100)),
-      duration: const Duration(milliseconds: 750),
+      duration: const Duration(milliseconds: 430),
       curve: Curves.easeOutCubic,
       builder: (context, progress, _) {
         return SizedBox(
@@ -176,26 +176,14 @@ class _UsageRingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..shader = glowShader
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
-    canvas.drawArc(
-      arcRect,
-      startAngle,
-      math.pi * 2 * progress,
-      false,
-      glow,
-    );
+    canvas.drawArc(arcRect, startAngle, math.pi * 2 * progress, false, glow);
 
     final arc = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
       ..shader = shader;
-    canvas.drawArc(
-      arcRect,
-      startAngle,
-      math.pi * 2 * progress,
-      false,
-      arc,
-    );
+    canvas.drawArc(arcRect, startAngle, math.pi * 2 * progress, false, arc);
   }
 
   @override
@@ -282,14 +270,7 @@ class _SparklinePainter extends CustomPainter {
       final previous = points[i - 1];
       final current = points[i];
       final midX = (previous.dx + current.dx) / 2;
-      path.cubicTo(
-        midX,
-        previous.dy,
-        midX,
-        current.dy,
-        current.dx,
-        current.dy,
-      );
+      path.cubicTo(midX, previous.dy, midX, current.dy, current.dx, current.dy);
     }
 
     final fill = Path.from(path)
@@ -356,7 +337,7 @@ class AnimatedUsageBar extends StatelessWidget {
             ColoredBox(color: backgroundColor ?? p.track),
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: clamp01(fraction)),
-              duration: const Duration(milliseconds: 650),
+              duration: const Duration(milliseconds: 380),
               curve: Curves.easeOutCubic,
               builder: (context, value, _) {
                 return Align(
@@ -367,7 +348,8 @@ class AnimatedUsageBar extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: radius,
-                        gradient: gradient ??
+                        gradient:
+                            gradient ??
                             LinearGradient(
                               colors: <Color>[p.accent, p.accentAlt],
                             ),
@@ -459,11 +441,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
 
 /// Lightweight skeleton card used while root data is being read.
 class LoadingBlock extends StatelessWidget {
-  const LoadingBlock({
-    super.key,
-    this.label = '正在读取…',
-    this.lines = 2,
-  });
+  const LoadingBlock({super.key, this.label = '正在读取…', this.lines = 2});
 
   final String label;
   final int lines;
@@ -485,7 +463,6 @@ class LoadingBlock extends StatelessWidget {
     }
 
     return GlassCard(
-      blurSigma: 18,
       radius: 26,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
