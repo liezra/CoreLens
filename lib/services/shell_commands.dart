@@ -1,0 +1,243 @@
+/// Root shell programs used by CoreLens. Every script is POSIX `sh` and always
+/// ends with `exit 0` unless it is the root-grant probe. Scripts take no
+/// arguments, which keeps them safe from shell injection.
+class ShellCommands {
+  ShellCommands._();
+
+  static const String rootGrant = r'''
+if [ "$(id -u)" != "0" ]; then
+  echo "uid=$(id -u)"
+  exit 1
+fi
+echo "uid=0"
+label=""
+ver=""
+if [ -d /data/adb/ksu ]; then
+  label="KernelSU / SukiSU"
+  if command -v pm >/dev/null 2>&1 && pm path com.sukisu.ultra >/dev/null 2>&1; then
+    label="SukiSU Ultra"
+  fi
+  if [ -x /data/adb/ksu/bin/ksud ]; then
+    ver="$(/data/adb/ksu/bin/ksud -V 2>/dev/null | head -n 1)"
+  fi
+  if [ -n "$ver" ] && echo "$ver" | grep -qi "sukisu"; then
+    label="SukiSU Ultra"
+  fi
+  if [ -z "$ver" ] && command -v dumpsys >/dev/null 2>&1; then
+    ver="$(dumpsys package com.sukisu.ultra 2>/dev/null | sed -n "s/.*versionName=//p" | head -n 1)"
+  fi
+  if [ -z "$ver" ] && [ -r /data/adb/ksu/version ]; then
+    ver="$(head -n 1 /data/adb/ksu/version 2>/dev/null)"
+  fi
+elif [ -d /data/adb/ap ]; then
+  label="APatch"
+  if [ -r /data/adb/ap/version ]; then
+    ver="$(head -n 1 /data/adb/ap/version 2>/dev/null)"
+  fi
+elif [ -d /data/adb/magisk ]; then
+  label="Magisk"
+  if [ -r /data/adb/magisk/util_functions.sh ]; then
+    ver="$(grep -m 1 "^MAGISK_VER=" /data/adb/magisk/util_functions.sh 2>/dev/null | cut -d= -f2 | tr -d "\"")"
+  fi
+fi
+[ -z "$label" ] && label="Root (su)"
+echo "mgr=$label"
+echo "ver=$ver"
+exit 0
+''';
+
+  static const String systemReport = r'''
+echo '@@CL:PROPS@@'
+for k in ro.product.manufacturer ro.product.brand ro.product.model ro.product.marketname ro.product.device ro.product.name ro.product.board ro.board.platform ro.hardware ro.boot.hardware ro.soc.model ro.soc.manufacturer ro.product.cpu.abi ro.product.cpu.abilist ro.build.version.release ro.build.version.release_or_codename ro.build.version.sdk ro.build.version.security_patch ro.build.id ro.build.display.id ro.build.version.incremental ro.build.fingerprint ro.mi.os.version.name ro.mi.os.version.code ro.mi.os.version.incremental ro.mi.os.bigversion ro.mi.os.smallversion ro.miui.ui.version.name ro.miui.ui.version.code ro.boot.verifiedbootstate ro.boot.flash.locked ro.boot.vbmeta.device_state ro.boot.veritymode; do
+  printf '%s=%s\n' "$k" "$(getprop "$k" 2>/dev/null)"
+done
+echo '@@CL:CPUINFO@@'
+cat /proc/cpuinfo 2>/dev/null
+echo ''
+echo '@@CL:UNAME_S@@'
+uname -s 2>/dev/null
+echo '@@CL:UNAME_R@@'
+uname -r 2>/dev/null
+echo '@@CL:UNAME_V@@'
+uname -v 2>/dev/null
+echo '@@CL:UNAME_M@@'
+uname -m 2>/dev/null
+echo '@@CL:VERSION@@'
+cat /proc/version 2>/dev/null
+echo ''
+echo '@@CL:SOC@@'
+for f in /sys/devices/soc0/machine /sys/devices/soc0/family /sys/devices/soc0/soc_id /sys/firmware/devicetree/base/model; do
+  if [ -r "$f" ]; then
+    printf '%s=' "$f"
+    tr -d '\000' < "$f" 2>/dev/null
+    echo
+  fi
+done
+echo '@@CL:CORES@@'
+for d in /sys/devices/system/cpu/cpu[0-9]*; do
+  [ -d "$d" ] || continue
+  n=${d##*cpu}
+  minf=$(cat "$d/cpufreq/cpuinfo_min_freq" 2>/dev/null)
+  maxf=$(cat "$d/cpufreq/cpuinfo_max_freq" 2>/dev/null)
+  gov=$(cat "$d/cpufreq/scaling_governor" 2>/dev/null)
+  printf 'CORE|%s|%s|%s|%s\n' "$n" "${minf:-0}" "${maxf:-0}" "$gov"
+done
+echo '@@CL:END@@'
+exit 0
+''';
+
+  static const String cpuSample = r'''
+cat /proc/stat 2>/dev/null
+echo '@@CL:CPU_FREQ@@'
+for d in /sys/devices/system/cpu/cpu[0-9]*; do
+  [ -d "$d" ] || continue
+  n=${d##*cpu}
+  on=$(cat "$d/online" 2>/dev/null)
+  [ -z "$on" ] && on=1
+  f=$(cat "$d/cpufreq/scaling_cur_freq" 2>/dev/null)
+  [ -z "$f" ] && f=$(cat "$d/cpufreq/cpuinfo_cur_freq" 2>/dev/null)
+  [ -z "$f" ] && f=0
+  printf 'CORE|%s|%s|%s\n' "$n" "$on" "$f"
+done
+exit 0
+''';
+
+  static const String kernelConfig = r'''
+read_config_gz() {
+  if command -v gzip >/dev/null 2>&1; then
+    gzip -dc "$1" 2>/dev/null
+    return $?
+  fi
+  if command -v toybox >/dev/null 2>&1; then
+    toybox gzip -dc "$1" 2>/dev/null
+    return $?
+  fi
+  if [ -x /system/bin/toybox ]; then
+    /system/bin/toybox gzip -dc "$1" 2>/dev/null
+    return $?
+  fi
+  return 127
+}
+if [ -r /proc/config.gz ]; then
+  read_config_gz /proc/config.gz
+  rc=$?
+  echo ''
+  echo '@@CL:CONFIG@@source=proc.gz'
+  echo "@@CL:CONFIG@@rc=$rc"
+elif [ -r "/boot/config-$(uname -r)" ]; then
+  cat "/boot/config-$(uname -r)" 2>/dev/null
+  rc=$?
+  echo ''
+  echo '@@CL:CONFIG@@source=boot'
+  echo "@@CL:CONFIG@@rc=$rc"
+elif [ -r /proc/config ]; then
+  cat /proc/config 2>/dev/null
+  rc=$?
+  echo ''
+  echo '@@CL:CONFIG@@source=proc'
+  echo "@@CL:CONFIG@@rc=$rc"
+else
+  echo '@@CL:CONFIG@@source=none'
+  echo '@@CL:CONFIG@@rc=1'
+fi
+exit 0
+''';
+
+  static const String partitions = r'''
+BLKID_CMD=""
+if command -v blkid >/dev/null 2>&1; then
+  BLKID_CMD="blkid"
+elif [ -x /system/bin/toybox ]; then
+  BLKID_CMD="/system/bin/toybox blkid"
+elif [ -x /data/adb/ksu/bin/busybox ]; then
+  BLKID_CMD="/data/adb/ksu/bin/busybox blkid"
+elif [ -x /data/adb/magisk/busybox ]; then
+  BLKID_CMD="/data/adb/magisk/busybox blkid"
+fi
+echo '@@CL:MOUNTS@@'
+while read -r src mnt fs opts rest; do
+  case "$src" in
+    /dev/block/*)
+      canon=$(readlink -f "$src" 2>/dev/null)
+      [ -z "$canon" ] && canon="$src"
+      printf 'M|%s|%s|%s|%s|%s\n' "$src" "$canon" "$mnt" "$fs" "$opts"
+      ;;
+  esac
+done < /proc/mounts
+echo '@@CL:DF@@'
+df -kP 2>/dev/null || df -k 2>/dev/null || true
+echo '@@CL:ENTRIES@@'
+for dir in /dev/block/by-name /dev/block/bootdevice/by-name /dev/block/platform/*/by-name; do
+  [ -d "$dir" ] || continue
+  for f in "$dir"/*; do
+    [ -e "$f" ] || continue
+    name=${f##*/}
+    real=$(readlink -f "$f" 2>/dev/null)
+    [ -z "$real" ] && real="$f"
+    printf 'E|P|%s|%s|%s\n' "$name" "$f" "$real"
+  done
+done
+if [ -d /dev/block/mapper ]; then
+  for f in /dev/block/mapper/*; do
+    [ -e "$f" ] || continue
+    name=${f##*/}
+    real=$(readlink -f "$f" 2>/dev/null)
+    [ -z "$real" ] && real="$f"
+    printf 'E|L|%s|%s|%s\n' "$name" "$f" "$real"
+  done
+fi
+echo '@@CL:FILES@@'
+for dir in /dev/block/by-name /dev/block/bootdevice/by-name /dev/block/platform/*/by-name /dev/block/mapper; do
+  [ -d "$dir" ] || continue
+  for f in "$dir"/*; do
+    [ -e "$f" ] || continue
+    real=$(readlink -f "$f" 2>/dev/null)
+    [ -z "$real" ] && real="$f"
+    base=${real##*/}
+    size=$(cat "/sys/class/block/$base/size" 2>/dev/null)
+    if [ -z "$size" ] && command -v blockdev >/dev/null 2>&1; then
+      sizeb=$(blockdev --getsize64 "$real" 2>/dev/null)
+      [ -n "$sizeb" ] && size=$((sizeb / 512))
+    fi
+    ro=$(cat "/sys/class/block/$base/ro" 2>/dev/null)
+    err=$(cat "/sys/fs/ext4/$base/errors_count" 2>/dev/null)
+    parent=$(basename "$(readlink -f "/sys/class/block/$base/.." 2>/dev/null)" 2>/dev/null)
+    pdir="/sys/class/block/$parent/device"
+    life=$(cat "$pdir/life_time" 2>/dev/null)
+    eol=$(cat "$pdir/pre_eol_info" 2>/dev/null)
+    health=$(cat "$pdir/health" 2>/dev/null)
+    state=$(cat "$pdir/state" 2>/dev/null)
+    fst=""
+    if [ -n "$BLKID_CMD" ]; then
+      fst=$($BLKID_CMD "$real" 2>/dev/null | sed -n 's/.*TYPE="\([^"]*\)".*/\1/p' | head -n 1)
+    fi
+    printf 'F|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$real" "$size" "$ro" "$err" "$life" "$eol" "$fst" "$health" "$state" "$base"
+  done
+done
+echo '@@CL:END@@'
+exit 0
+''';
+
+  /// Used by [BackupTask.cancel]. `__PIDFILE__` is replaced with a
+  /// shell-quoted PID file path. The cmdline guard avoids killing an unrelated
+  /// process if the original dd has already exited and its PID was reused.
+  static const String backupKillTemplate = r'''
+pid=$(cat __PIDFILE__ 2>/dev/null)
+if [ -n "$pid" ]; then
+  kill -TERM "$pid" 2>/dev/null
+  sleep 1
+  if [ -r "/proc/$pid/cmdline" ]; then
+    args=$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    case "$args" in
+      dd\ *) kill -KILL "$pid" 2>/dev/null ;;
+    esac
+  fi
+fi
+true
+''';
+}
+
+/// Quotes a value for safe interpolation into a POSIX shell command.
+String shellQuote(String value) {
+  return "'${value.replaceAll("'", "'\\''")}'";
+}

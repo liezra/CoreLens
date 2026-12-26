@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties and fill in your own keystore.
+# The real key.properties and *.jks files are ignored by git.
+storePassword=change-me
+keyPassword=change-me
+keyAlias=corelens
+# Relative paths are resolved from android/app/.
+storeFile=corelens-release.jks
