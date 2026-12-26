@@ -334,7 +334,7 @@ class InlineError extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
     return GlassCard(
-      blurSigma: compact ? 0 : kGlassBlurSigma,
+      dense: compact,
       radius: 24,
       padding: EdgeInsets.all(compact ? 15 : 20),
       child: Column(

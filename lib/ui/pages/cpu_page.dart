@@ -374,7 +374,7 @@ class _CoreRow extends StatelessWidget {
         '${maxLabel == '—' ? '最高频率未知' : '最高 $maxLabel'}'
         '${gov == '—' ? '' : ' · $gov'}';
     return GlassCard(
-      blurSigma: 0,
+      dense: true,
       radius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       onTap: onTap,

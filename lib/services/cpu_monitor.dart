@@ -62,7 +62,7 @@ class CpuMonitor extends ChangeNotifier {
     _launch();
   }
 
-  void stop() {
+  void stop({bool notify = true}) {
     final hadState =
         _running ||
         _snapshot != null ||
@@ -77,7 +77,21 @@ class CpuMonitor extends ChangeNotifier {
     _errorMessage = null;
     _history.clear();
     _historyView = const <double>[];
-    if (hadState && !_disposed) notifyListeners();
+    if (notify && hadState && !_disposed) notifyListeners();
+  }
+
+  /// Stops sampling without changing the visible snapshot.
+  ///
+  /// Used while Android is taking a recents/overview snapshot or otherwise
+  /// leaving the foreground, so no value animations or panel rebuilds are
+  /// scheduled during the system transition. [start] resumes from the last
+  /// shown values.
+  void pause() {
+    if (_disposed || !_running) return;
+    _running = false;
+    _generation++;
+    _cancelWait();
+    _previous = null;
   }
 
   void _launch() {

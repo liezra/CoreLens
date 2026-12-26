@@ -30,8 +30,8 @@ They are intentionally **not** part of the default `flutter test` run.
 3. The `docs/screenshots/*.png` files are rewritten. The test uses a
    390 × 844 logical viewport at 2× pixel ratio, a simulated 28 dp status bar
    and 20 dp gesture inset, light and dark system themes, and the app's real
-   layout widgets (Reveal, static glass sheen, image-based dock, live CPU
-   ring/sparkline). Because CPU sampling only runs while the processor tab is
+   layout widgets (Reveal, static glass sheen, Miuix-style image-based dock,
+   live CPU ring/sparkline). Because CPU sampling only runs while the processor tab is
    open, the test pumps virtual interval time after selecting that tab to
    collect a meaningful sparkline; both dock images are precached so the first
    screenshot includes the glass bitmap.

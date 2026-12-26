@@ -102,4 +102,29 @@ void main() {
     expect(monitor.history, isEmpty);
     expect(monitor.errorMessage, isNull);
   });
+
+  test('pause stops sampling but keeps the last shown values', () async {
+    final fake = FakeRootBackend();
+    final monitor = CpuMonitor(fake, interval: const Duration(hours: 1));
+    addTearDown(monitor.dispose);
+
+    monitor.start();
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    final snapshot = monitor.snapshot;
+    final calls = fake.cpuCalls;
+    expect(snapshot, isNotNull);
+    expect(monitor.history, isNotEmpty);
+
+    monitor.pause();
+    expect(monitor.running, isFalse);
+    expect(monitor.snapshot, same(snapshot));
+    expect(monitor.history, isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(fake.cpuCalls, calls);
+
+    monitor.start();
+    expect(monitor.running, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    expect(fake.cpuCalls, greaterThan(calls));
+  });
 }

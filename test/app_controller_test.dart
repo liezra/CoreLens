@@ -190,7 +190,7 @@ void main() {
   });
 
   test(
-    'CPU sampling pauses in the background and resumes on foreground',
+    'CPU pauses in the background without clearing values and resumes',
     () async {
       final fake = FakeRootBackend();
       final controller = AppController(
@@ -207,7 +207,7 @@ void main() {
 
       controller.setForeground(false);
       expect(controller.cpu.running, isFalse);
-      expect(controller.cpu.snapshot, isNull);
+      expect(controller.cpu.snapshot, isNotNull);
       await Future<void>.delayed(const Duration(milliseconds: 400));
       expect(fake.cpuCalls, callsWhileVisible);
 

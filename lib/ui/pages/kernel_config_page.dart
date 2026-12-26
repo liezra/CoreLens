@@ -428,7 +428,7 @@ class _ConfigEntryTile extends StatelessWidget {
     final p = CorePalette.of(context);
     final color = _stateColor(p);
     return GlassCard(
-      blurSigma: 0,
+      dense: true,
       radius: 16,
       padding: const EdgeInsets.fromLTRB(13, 10, 11, 10),
       onTap: onTap,

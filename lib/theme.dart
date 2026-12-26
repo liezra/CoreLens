@@ -28,7 +28,6 @@ class CorePalette {
   final Color glassDenseA;
   final Color glassDenseB;
   final List<Color> glassBorder;
-  final Color shadow;
   final Color track;
   final Color divider;
   final Color chip;
@@ -60,7 +59,6 @@ class CorePalette {
     required this.glassDenseA,
     required this.glassDenseB,
     required this.glassBorder,
-    required this.shadow,
     required this.track,
     required this.divider,
     required this.chip,
@@ -104,7 +102,6 @@ class CorePalette {
       Color(0x78FFFFFF),
       Color(0x667B8CFF),
     ],
-    shadow: Color(0x305368A0),
     track: Color(0x1812182B),
     divider: Color(0x1112182B),
     chip: Color(0x6BFFFFFF),
@@ -146,7 +143,6 @@ class CorePalette {
       Color(0x24FFFFFF),
       Color(0x669B6CFF),
     ],
-    shadow: Color(0x66000000),
     track: Color(0x24FFFFFF),
     divider: Color(0x14FFFFFF),
     chip: Color(0x1CFFFFFF),

@@ -58,6 +58,7 @@ class CoreDetailSheet extends StatelessWidget {
           final freq = live?.freqKhz ?? 0;
           final tone = online ? p.good : p.textTertiary;
           return GlassCard(
+            backdropBlur: true,
             radius: 32,
             padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
             child: Column(

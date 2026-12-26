@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.0.2] - 2026-12-26
+
+### Fixed
+
+- **Dock rebuilt after Miuix `GlassNavigationBar`** — 54 dp full-round glass
+  capsule with a sliding selected indicator, 25 dp icons and primary-colour
+  selection. The old text-less compact layout is preserved (no labels).
+  The selected dot was removed, so every icon is exactly centred vertically
+  and the middle icon is centred horizontally in the capsule.
+- **Cleaner material** — removed the baked drop shadow, dark bottom shading,
+  light "clouds" and dark inner tint from the dock texture. Page cards also
+  no longer draw drop shadows. The light/dark dock assets are regenerated as
+  clean translucent capsules with a light rim.
+- **Smoother page switching and recents gesture** — tapping a dock tab now
+  jumps directly to the destination instead of animating through every
+  intermediate page. Main page cards use lightweight translucent gradients
+  without runtime backdrop blur (only modal sheets and the compact dock keep
+  a small local blur), significantly reducing GPU work during page swipes
+  and the Android overview animation.
+- **CPU sampling pauses cleanly for recents/background** — `inactive` (the
+  state Android enters while opening the task switcher) now pauses sampling
+  without clearing visible values or notifying listeners, so no value
+  animations or panel rebuilds run during the system transition. Resuming
+  restarts sampling; leaving the processor tab still clears temporary data.
+
+### Tests
+
+- 61 tests now include dock icon-centring geometry checks and an app-lifecycle
+  test for silent CPU pause/resume.
+
 ## [1.0.1] - 2026-12-26
 
 ### Changed

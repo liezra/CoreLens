@@ -144,7 +144,13 @@ class AppController extends ChangeNotifier {
   void setForeground(bool foreground) {
     if (_foreground == foreground) return;
     _foreground = foreground;
-    _syncCpuMonitor();
+    if (foreground) {
+      _syncCpuMonitor();
+    } else {
+      // Keep the last values on screen while the system animates into
+      // recents; sampling stops without triggering a repaint storm.
+      cpu.pause();
+    }
   }
 
   void _syncCpuMonitor() {
@@ -156,7 +162,7 @@ class AppController extends ChangeNotifier {
     if (shouldRun) {
       cpu.start();
     } else {
-      cpu.stop();
+      cpu.stop(notify: false);
     }
   }
 

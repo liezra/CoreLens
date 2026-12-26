@@ -5,9 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme.dart';
 
-/// Shared blur radius for every frosted surface. Keeping one value allows
-/// [BackdropFilter.grouped] to collapse multiple blur passes into a single
-/// engine operation.
+/// Blur radius used by the optional modal glass surfaces.
 const double kGlassBlurSigma = 24;
 
 /// A light haptic + scale wrapper used by every tappable surface.
@@ -19,6 +17,7 @@ class Pressable extends StatefulWidget {
     this.scale = 0.975,
     this.haptic = false,
     this.semanticLabel,
+    this.selected,
     this.behavior = HitTestBehavior.opaque,
   });
 
@@ -27,6 +26,7 @@ class Pressable extends StatefulWidget {
   final double scale;
   final bool haptic;
   final String? semanticLabel;
+  final bool? selected;
   final HitTestBehavior behavior;
 
   @override
@@ -54,6 +54,7 @@ class _PressableState extends State<Pressable> {
     return Semantics(
       button: enabled,
       label: widget.semanticLabel,
+      selected: widget.selected,
       child: GestureDetector(
         behavior: widget.behavior,
         onTap: enabled ? _handleTap : null,
@@ -71,7 +72,11 @@ class _PressableState extends State<Pressable> {
   }
 }
 
-/// Frosted "Soft Light Glass" surface with a prismatic gradient rim.
+/// Translucent "Soft Light Glass" surface with a prismatic gradient rim.
+///
+/// Page cards use lightweight translucent gradients without a runtime blur.
+/// Only modal sheets opt into a [BackdropFilter], keeping page transitions and
+/// scrolling free of full-screen backdrop captures.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -79,7 +84,8 @@ class GlassCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.margin = EdgeInsets.zero,
     this.radius = 28,
-    this.blurSigma = kGlassBlurSigma,
+    this.dense = false,
+    this.backdropBlur = false,
     this.onTap,
     this.shine = false,
     this.haptic = true,
@@ -90,7 +96,8 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final double radius;
-  final double blurSigma;
+  final bool dense;
+  final bool backdropBlur;
   final VoidCallback? onTap;
   final bool shine;
   final bool haptic;
@@ -98,13 +105,8 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    assert(
-      blurSigma == 0 || blurSigma == kGlassBlurSigma,
-      'Use 0 for dense surfaces or kGlassBlurSigma for frosted glass.',
-    );
-    final backdropGroup = BackdropGroup.of(context);
+    assert(!(dense && backdropBlur));
     final p = CorePalette.of(context);
-    final dense = blurSigma <= 0;
     final borderRadius = BorderRadius.circular(radius);
     final innerRadius = BorderRadius.circular(
       (radius - 1).clamp(0.0, radius).toDouble(),
@@ -130,15 +132,14 @@ class GlassCard extends StatelessWidget {
       ),
     );
 
-    if (dense) {
-      surface = ClipRRect(borderRadius: innerRadius, child: surface);
-    } else {
-      final filter = ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma);
-      surface = ClipRRect(
-        borderRadius: innerRadius,
-        child: backdropGroup == null
-            ? BackdropFilter(filter: filter, child: surface)
-            : BackdropFilter.grouped(filter: filter, child: surface),
+    surface = ClipRRect(borderRadius: innerRadius, child: surface);
+    if (backdropBlur) {
+      surface = BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: kGlassBlurSigma,
+          sigmaY: kGlassBlurSigma,
+        ),
+        child: surface,
       );
     }
 
@@ -151,14 +152,6 @@ class GlassCard extends StatelessWidget {
           colors: p.glassBorder,
           stops: const <double>[0, 0.5, 1],
         ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: p.shadow,
-            blurRadius: dense ? 24 : 34,
-            offset: Offset(0, dense ? 10 : 16),
-            spreadRadius: dense ? -12 : -10,
-          ),
-        ],
       ),
       child: Padding(padding: const EdgeInsets.all(1), child: surface),
     );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,9 +29,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final PageController _pageController = PageController();
-  final BackdropKey _backdropKey = BackdropKey();
   late final List<Widget> _pages;
-  Timer? _navSettleTimer;
   int _index = 0;
 
   @override
@@ -66,7 +65,6 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
-    _navSettleTimer?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -76,19 +74,12 @@ class _AppShellState extends State<AppShell> {
     HapticFeedback.selectionClick();
     setState(() => _index = index);
     widget.controller.activateSection(_destinations[index].section);
-    _navSettleTimer?.cancel();
-    _navSettleTimer = Timer(const Duration(milliseconds: 560), () {
-      _navSettleTimer = null;
-    });
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 520),
-      curve: Curves.easeOutCubic,
-    );
+    // Jumping avoids building/rendering every intermediate page during the
+    // transition, which was a major source of frame drops while swiping.
+    _pageController.jumpToPage(index);
   }
 
   void _handlePageChanged(int index) {
-    if (_navSettleTimer != null) return;
     if (index == _index) return;
     setState(() => _index = index);
     widget.controller.activateSection(_destinations[index].section);
@@ -97,40 +88,42 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return BackdropGroup(
-      backdropKey: _backdropKey,
-      child: AuroraBackground(
-        child: Stack(
-          children: <Widget>[
-            SafeArea(
-              bottom: false,
-              child: Column(
-                children: <Widget>[
-                  AnimatedBuilder(
-                    animation: widget.controller,
-                    builder: (context, _) =>
-                        _AppTopBar(controller: widget.controller),
+    final bottomGap = bottomInset > 0 ? bottomInset + 8 : 28.0;
+    return AuroraBackground(
+      child: Stack(
+        children: <Widget>[
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: <Widget>[
+                AnimatedBuilder(
+                  animation: widget.controller,
+                  builder: (context, _) =>
+                      _AppTopBar(controller: widget.controller),
+                ),
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    onPageChanged: _handlePageChanged,
+                    children: _pages,
                   ),
-                  Expanded(
-                    child: PageView(
-                      controller: _pageController,
-                      onPageChanged: _handlePageChanged,
-                      children: _pages,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: bottomInset + 2,
-              child: Center(
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: bottomGap,
+            child: Align(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
                 child: _GlassDock(currentIndex: _index, onSelected: _selectTab),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -295,6 +288,11 @@ const List<_NavDestination> _destinations = <_NavDestination>[
 class _GlassDock extends StatelessWidget {
   const _GlassDock({required this.currentIndex, required this.onSelected});
 
+  static const double height = 54;
+  static const double _contentPadding = 8;
+  static const double _indicatorInset = 3;
+  static const double _indicatorOverhang = 5;
+
   final int currentIndex;
   final ValueChanged<int> onSelected;
 
@@ -304,40 +302,77 @@ class _GlassDock extends StatelessWidget {
     final asset = p.isDark
         ? 'assets/images/dock_glass_dark.png'
         : 'assets/images/dock_glass_light.png';
+    final indicatorColor = p.isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.06);
     return SizedBox(
-      width: 304,
-      height: 76,
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: Image.asset(
-              asset,
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.medium,
-              excludeFromSemantics: true,
-              gaplessPlayback: true,
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            top: 2,
-            height: 60,
-            child: Row(
-              children: <Widget>[
-                for (var i = 0; i < _destinations.length; i++)
-                  Expanded(
-                    child: _DockItem(
-                      key: ValueKey<String>('nav-${_destinations[i].id}'),
-                      destination: _destinations[i],
-                      selected: i == currentIndex,
-                      onTap: () => onSelected(i),
+      key: const ValueKey<String>('glass-dock'),
+      width: double.infinity,
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(height / 2),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final count = _destinations.length;
+              final slotWidth =
+                  (constraints.maxWidth - _contentPadding * 2) / count;
+              final indicatorWidth = slotWidth + _indicatorOverhang * 2;
+              final indicatorLeft =
+                  _contentPadding -
+                  _indicatorOverhang +
+                  currentIndex * slotWidth;
+              return Stack(
+                children: <Widget>[
+                  Positioned.fill(
+                    child: Image.asset(
+                      asset,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
+                      gaplessPlayback: true,
                     ),
                   ),
-              ],
-            ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    left: indicatorLeft,
+                    top: _indicatorInset,
+                    width: indicatorWidth,
+                    height: height - _indicatorInset * 2,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: indicatorColor,
+                        borderRadius: BorderRadius.circular(height / 2),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: _contentPadding,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        for (var i = 0; i < count; i++)
+                          Expanded(
+                            child: _DockItem(
+                              key: ValueKey<String>(
+                                'nav-${_destinations[i].id}',
+                              ),
+                              destination: _destinations[i],
+                              selected: i == currentIndex,
+                              onTap: () => onSelected(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }
@@ -364,45 +399,18 @@ class _DockItem extends StatelessWidget {
       haptic: false,
       scale: 0.9,
       semanticLabel: '切换到${destination.label}',
+      selected: selected,
       child: Tooltip(
         message: destination.label,
         waitDuration: const Duration(milliseconds: 500),
         child: SizedBox(
-          height: 60,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(
-                selected ? destination.icon : destination.outline,
-                size: 23,
-                color: foreground,
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: 5,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    width: selected ? 5 : 0,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: p.accent,
-                      shape: BoxShape.circle,
-                      boxShadow: selected
-                          ? <BoxShadow>[
-                              BoxShadow(
-                                color: p.accent.withValues(alpha: 0.55),
-                                blurRadius: 5,
-                                spreadRadius: 0.5,
-                              ),
-                            ]
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          height: _GlassDock.height,
+          child: Center(
+            child: Icon(
+              selected ? destination.icon : destination.outline,
+              size: 25,
+              color: foreground,
+            ),
           ),
         ),
       ),

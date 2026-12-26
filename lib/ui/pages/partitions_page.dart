@@ -471,7 +471,7 @@ class _PartitionCard extends StatelessWidget {
         '${formatBytes(item.dfTotalBytes ?? item.sizeBytes)}';
 
     return GlassCard(
-      blurSigma: 0,
+      dense: true,
       radius: 22,
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
       onTap: onTap,

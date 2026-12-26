@@ -104,6 +104,32 @@ void main() {
       expect(fake.kernelConfigCalls, 0);
       expect(fake.partitionCalls, 0);
 
+      // Every dock icon is centred vertically in the 54dp capsule and the
+      // middle icon is centred horizontally.
+      final dockCenter = tester.getCenter(
+        find.byKey(const ValueKey<String>('glass-dock')),
+      );
+      for (final id in <String>[
+        'overview',
+        'cpu',
+        'kernel',
+        'device',
+        'partitions',
+      ]) {
+        final item = find.byKey(ValueKey<String>('nav-$id'));
+        final itemCenter = tester.getCenter(item);
+        expect(itemCenter.dy, closeTo(dockCenter.dy, 0.01));
+        final iconFinder = find.descendant(
+          of: item,
+          matching: find.byType(Icon),
+        );
+        expect(tester.getCenter(iconFinder).dy, closeTo(itemCenter.dy, 0.01));
+      }
+      expect(
+        tester.getCenter(find.byKey(const ValueKey<String>('nav-kernel'))).dx,
+        closeTo(dockCenter.dx, 0.01),
+      );
+
       await tester.ensureVisible(find.text('核心 0'));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.text('核心 0'));
@@ -129,6 +155,34 @@ void main() {
       await _disposeApp(tester);
     },
   );
+
+  testWidgets('CPU sampling pauses while the OS overview is opening', (
+    tester,
+  ) async {
+    final fake = FakeRootBackend();
+    final controller = await _pumpApp(tester, fake);
+
+    await _switchTab(tester, 'cpu');
+    await _pumpFrames(tester, count: 4, stepMs: 100);
+    final snapshot = controller.cpu.snapshot;
+    expect(snapshot, isNotNull);
+    final calls = fake.cpuCalls;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(controller.cpu.running, isFalse);
+    expect(controller.cpu.snapshot, same(snapshot));
+    await _pumpFrames(tester, count: 4, stepMs: 100);
+    expect(fake.cpuCalls, calls);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(controller.cpu.running, isTrue);
+    await _pumpFrames(tester, count: 4, stepMs: 100);
+    expect(controller.cpu.snapshot, isNotNull);
+
+    await _disposeApp(tester);
+  });
 
   testWidgets('kernel config search, filters and empty state work', (
     tester,

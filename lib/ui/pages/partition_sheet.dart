@@ -184,6 +184,7 @@ class _PartitionSheetState extends State<PartitionSheet> {
         padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + bottom),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: GlassCard(
+          backdropBlur: true,
           radius: 32,
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
           child: Column(

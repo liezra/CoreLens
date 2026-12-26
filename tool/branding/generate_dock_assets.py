@@ -1,40 +1,35 @@
 #!/usr/bin/env python3
-"""Generate the static glass images used by the compact bottom dock.
+"""Generate the clean glass capsules used by the compact bottom dock.
 
-The dock is intentionally a baked bitmap rather than a live BackdropFilter:
-it gives a HyperOS-style frosted pill with crisp prismatic edges at almost no
-runtime cost. Icons and the selection indicator are drawn by Flutter on top.
+The dock follows the shape and proportions of Miuix's Floating/Glass
+navigation bar (54 dp capsule, fully rounded ends) but bakes the translucent
+surface into a 4× bitmap so it costs no runtime backdrop filter. The selected
+indicator and the icons are drawn by Flutter on top of this image.
+
+The previous revision baked a drop shadow, dark bottom shading and light
+"clouds" into the texture. Those read as black smudges on-device, so this
+revision keeps only the clean capsule body, a subtle top light and a thin
+prismatic rim.
 
 Output (4x, downscaled by Flutter):
   assets/images/dock_glass_light.png
   assets/images/dock_glass_dark.png
-
-Usage:
-  python3 tool/branding/generate_dock_assets.py
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "images"
 
 SCALE = 4
-WIDTH = 304
-HEIGHT = 76
+WIDTH = 342
+HEIGHT = 54
+RADIUS = 27
 
-# Logical geometry of the pill inside the canvas. The remaining space holds
-# the soft drop shadow and the inner specular highlight.
-PILL_LEFT = 8
-PILL_TOP = 2
-PILL_RIGHT = 296
-PILL_BOTTOM = 62
-PILL_RADIUS = 30
-
-Rect = tuple[float, float, float, float]
 Color = tuple[int, int, int, int]
 
 
@@ -42,19 +37,16 @@ def _px(value: float) -> int:
     return round(value * SCALE)
 
 
-def _box(left: float, top: float, right: float, bottom: float) -> tuple[int, int, int, int]:
-    return (_px(left), _px(top), _px(right), _px(bottom))
-
-
 def _rounded_mask(
-    image_size: tuple[int, int],
-    box: Rect,
+    size: tuple[int, int],
+    inset: float,
     radius: float,
 ) -> Image.Image:
-    mask = Image.new("L", image_size, 0)
+    width, height = size
+    mask = Image.new("L", size, 0)
     draw = ImageDraw.Draw(mask)
     draw.rounded_rectangle(
-        _box(*box),
+        (_px(inset), _px(inset), width - _px(inset), height - _px(inset)),
         radius=_px(radius),
         fill=255,
     )
@@ -80,13 +72,11 @@ def _vertical_gradient(
     size: tuple[int, int],
     stops: list[tuple[float, Color]],
 ) -> Image.Image:
-    """Create a vertical RGBA gradient at full output resolution."""
     width, height = size
     column = Image.new("RGBA", (1, height))
-    pixels = [
-        _interpolate(stops, y / max(height - 1, 1)) for y in range(height)
-    ]
-    column.putdata(pixels)
+    column.putdata(
+        [_interpolate(stops, y / max(height - 1, 1)) for y in range(height)]
+    )
     return column.resize((width, height))
 
 
@@ -94,7 +84,6 @@ def _diagonal_gradient(
     size: tuple[int, int],
     stops: list[tuple[float, Color]],
 ) -> Image.Image:
-    """Create a smooth top-left → bottom-right gradient cheaply."""
     low_w, low_h = 48, 24
     small = Image.new("RGBA", (low_w, low_h))
     pixels: list[Color] = []
@@ -112,169 +101,72 @@ def _multiply_alpha(image: Image.Image, mask: Image.Image) -> Image.Image:
     return result
 
 
-def _shadow(
-    size: tuple[int, int],
-    offset_y: float,
-    blur: float,
-    color: Color,
-    inset: float = 0,
-) -> Image.Image:
-    layer = Image.new("RGBA", size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    draw.rounded_rectangle(
-        _box(
-            PILL_LEFT + inset,
-            PILL_TOP + inset + offset_y,
-            PILL_RIGHT - inset,
-            PILL_BOTTOM - inset + offset_y,
-        ),
-        radius=_px(PILL_RADIUS - inset),
-        fill=color,
-    )
-    return layer.filter(ImageFilter.GaussianBlur(_px(blur)))
-
-
-def _edge_window(size: tuple[int, int], feather: float) -> Image.Image:
-    """Fades alpha to zero at the bitmap edges so the shadow never clips."""
-
-    def smoothstep(value: float) -> float:
-        value = min(max(value, 0.0), 1.0)
-        return value * value * (3 - 2 * value)
-
-    width, height = size
-    feather_px = max(feather * SCALE, 1)
-    x_ramp = Image.new("L", (width, 1))
-    x_ramp.putdata(
-        [
-            round(255 * smoothstep(min(x, width - 1 - x) / feather_px))
-            for x in range(width)
-        ]
-    )
-    y_ramp = Image.new("L", (1, height))
-    y_ramp.putdata(
-        [
-            round(255 * smoothstep(min(y, height - 1 - y) / feather_px))
-            for y in range(height)
-        ]
-    )
-    x_full = x_ramp.resize(size)
-    y_full = y_ramp.resize(size)
-    return ImageChops.darker(x_full, y_full)
-
-
 def _dock(dark: bool) -> Image.Image:
     size = (_px(WIDTH), _px(HEIGHT))
     canvas = Image.new("RGBA", size, (0, 0, 0, 0))
+    pill_mask = _rounded_mask(size, 0, RADIUS)
 
-    # --- Outer shadow -----------------------------------------------------
-    window = _edge_window(size, feather=9)
+    # Clean translucent capsule body. No drop shadow and no dark
+    # bottom-heavy shading: both previously looked like black smudges.
     if dark:
-        outer = _shadow(size, offset_y=8, blur=12, color=(0, 0, 0, 145))
-        contact = _shadow(size, offset_y=3, blur=4, color=(0, 0, 0, 80))
-    else:
-        outer = _shadow(size, offset_y=8, blur=12, color=(45, 68, 128, 78))
-        contact = _shadow(size, offset_y=3, blur=4, color=(45, 68, 128, 44))
-    canvas.alpha_composite(_multiply_alpha(outer, window))
-    canvas.alpha_composite(_multiply_alpha(contact, window))
-
-    pill_mask = _rounded_mask(
-        size,
-        (PILL_LEFT, PILL_TOP, PILL_RIGHT, PILL_BOTTOM),
-        PILL_RADIUS,
-    )
-
-    # --- Frosted body -----------------------------------------------------
-    if dark:
-        body_gradient = _vertical_gradient(
+        body = _vertical_gradient(
             size,
             [
-                (0.0, (40, 52, 86, 164)),
-                (0.52, (24, 33, 58, 150)),
-                (1.0, (10, 16, 32, 140)),
+                (0.0, (255, 255, 255, 46)),
+                (0.5, (255, 255, 255, 30)),
+                (1.0, (255, 255, 255, 22)),
             ],
         )
     else:
-        body_gradient = _vertical_gradient(
+        body = _vertical_gradient(
             size,
             [
-                (0.0, (255, 255, 255, 136)),
-                (0.48, (255, 255, 255, 98)),
-                (1.0, (255, 255, 255, 80)),
+                (0.0, (255, 255, 255, 128)),
+                (0.5, (255, 255, 255, 104)),
+                (1.0, (255, 255, 255, 86)),
             ],
         )
-    body = _multiply_alpha(body_gradient, pill_mask)
-    canvas.alpha_composite(body)
+    canvas.alpha_composite(_multiply_alpha(body, pill_mask))
 
-    # --- Internal specular light -----------------------------------------
-    sheen = Image.new("RGBA", size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(sheen)
-    if dark:
-        draw.ellipse(_box(34, -24, 194, 44), fill=(255, 255, 255, 40))
-        draw.ellipse(_box(192, -30, 322, 42), fill=(147, 160, 255, 38))
-        draw.ellipse(_box(8, 44, 150, 92), fill=(28, 78, 255, 20))
-    else:
-        draw.ellipse(_box(26, -26, 200, 48), fill=(255, 255, 255, 55))
-        draw.ellipse(_box(184, -34, 332, 46), fill=(187, 158, 255, 40))
-        draw.ellipse(_box(0, 42, 164, 96), fill=(110, 145, 255, 24))
-    sheen = sheen.filter(ImageFilter.GaussianBlur(_px(18)))
-    canvas.alpha_composite(_multiply_alpha(sheen, pill_mask))
-
-    # A faint cool shade at the bottom gives the pill some thickness.
-    bottom_shade = _vertical_gradient(
+    # Very soft top highlight, still part of the clean glass surface.
+    top_light = _vertical_gradient(
         size,
         [
-            (0.0, (0, 0, 0, 0)),
-            (0.58, (0, 0, 0, 0)),
-            (1.0, (40, 60, 120, 20) if dark else (54, 78, 140, 16)),
-        ],
-    )
-    canvas.alpha_composite(_multiply_alpha(bottom_shade, pill_mask))
-
-    # --- Outer prismatic rim ---------------------------------------------
-    inset_mask = _rounded_mask(
-        size,
-        (PILL_LEFT + 1.35, PILL_TOP + 1.35, PILL_RIGHT - 1.35, PILL_BOTTOM - 1.35),
-        PILL_RADIUS - 1.35,
-    )
-    rim_mask = ImageChops.subtract(pill_mask, inset_mask)
-    rim_gradient = _diagonal_gradient(
-        size,
-        [
-            (0.0, (255, 255, 255, 240)),
-            (0.45, (255, 255, 255, 165)),
-            (0.78, (183, 197, 255, 125) if not dark else (171, 185, 255, 105)),
-            (1.0, (124, 142, 255, 110) if not dark else (137, 113, 255, 125)),
-        ],
-    )
-    canvas.alpha_composite(_multiply_alpha(rim_gradient, rim_mask))
-
-    # --- Inner top highlight ---------------------------------------------
-    inner_mask = _rounded_mask(
-        size,
-        (PILL_LEFT + 2.4, PILL_TOP + 2.4, PILL_RIGHT - 2.4, PILL_BOTTOM - 2.4),
-        PILL_RADIUS - 2.4,
-    )
-    inner_rim_mask = ImageChops.subtract(inset_mask, inner_mask)
-    top_glow = _vertical_gradient(
-        size,
-        [
-            (0.0, (255, 255, 255, 120)),
-            (0.35, (255, 255, 255, 46)),
-            (0.7, (255, 255, 255, 0)),
+            (0.0, (255, 255, 255, 40 if dark else 66)),
+            (0.42, (255, 255, 255, 0)),
             (1.0, (255, 255, 255, 0)),
         ],
     )
-    canvas.alpha_composite(_multiply_alpha(top_glow, inner_rim_mask))
+    canvas.alpha_composite(_multiply_alpha(top_light, pill_mask))
 
-    # Tiny top-left sparkle to echo the HyperOS lens glow.
-    sparkle = Image.new("RGBA", size, (0, 0, 0, 0))
-    sparkle_draw = ImageDraw.Draw(sparkle)
-    sparkle_draw.ellipse(
-        _box(PILL_LEFT + 16, PILL_TOP + 5, PILL_LEFT + 66, PILL_TOP + 18),
-        fill=(255, 255, 255, 118 if dark else 150),
+    # Thin prismatic rim. Light comes from the top-left; the accent only
+    # appears at the bottom-right edge.
+    inset_mask = _rounded_mask(size, 1.25, RADIUS - 1.25)
+    rim_mask = ImageChops.subtract(pill_mask, inset_mask)
+    rim = _diagonal_gradient(
+        size,
+        [
+            (0.0, (255, 255, 255, 235 if dark else 245)),
+            (0.5, (255, 255, 255, 132 if dark else 150)),
+            (0.8, (180, 194, 255, 95 if dark else 110)),
+            (1.0, (138, 121, 255, 112 if dark else 105)),
+        ],
     )
-    sparkle = sparkle.filter(ImageFilter.GaussianBlur(_px(4)))
-    canvas.alpha_composite(_multiply_alpha(sparkle, pill_mask))
+    canvas.alpha_composite(_multiply_alpha(rim, rim_mask))
+
+    # Crisp inner lip. It stays light, so no dark edge builds up.
+    inner_mask = _rounded_mask(size, 2.2, RADIUS - 2.2)
+    inner_rim_mask = ImageChops.subtract(inset_mask, inner_mask)
+    lip = _vertical_gradient(
+        size,
+        [
+            (0.0, (255, 255, 255, 95)),
+            (0.38, (255, 255, 255, 30)),
+            (0.62, (255, 255, 255, 0)),
+            (1.0, (255, 255, 255, 0)),
+        ],
+    )
+    canvas.alpha_composite(_multiply_alpha(lip, inner_rim_mask))
 
     return canvas
 

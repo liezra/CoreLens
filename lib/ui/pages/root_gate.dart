@@ -52,9 +52,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
-        widget.controller.setForeground(false);
-        break;
       case AppLifecycleState.inactive:
+        widget.controller.setForeground(false);
         break;
     }
   }

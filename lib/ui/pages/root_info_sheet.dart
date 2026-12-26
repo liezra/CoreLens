@@ -31,6 +31,7 @@ class RootInfoSheet extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + bottom),
       child: GlassCard(
+        backdropBlur: true,
         radius: 32,
         padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
         child: Column(
