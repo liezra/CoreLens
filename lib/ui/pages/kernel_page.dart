@@ -105,7 +105,6 @@ class _KernelHero extends StatelessWidget {
     final build = kernel.buildNumber.isEmpty ? '—' : kernel.buildNumber;
     return GlassCard(
       radius: 30,
-      shine: true,
       padding: const EdgeInsets.all(20),
       child: Stack(
         clipBehavior: Clip.none,

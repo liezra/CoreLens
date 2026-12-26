@@ -110,6 +110,7 @@ class PartitionParser {
     final mounts = _parseMounts(sections['MOUNTS'] ?? '');
     final df = _parseDf(sections['DF'] ?? '');
     final files = _parseFiles(sections['FILES'] ?? '');
+    final blkid = _parseBlkid(sections['BLKID'] ?? '');
     final rawEntries = _parseEntries(sections['ENTRIES'] ?? '');
 
     final entries = <String, _RawEntry>{};
@@ -162,16 +163,20 @@ class PartitionParser {
     final partitions = <PartitionInfo>[];
     for (final entry in entries.values) {
       final file = files[entry.realPath];
-      final candidates = (mountsByCanon[entry.realPath] ?? const <_MountRecord>[])
-          .where((mount) => mount.fsType != 'overlay')
-          .toList()
-        ..sort((a, b) => a.mountPoint.length.compareTo(b.mountPoint.length));
+      final candidates =
+          (mountsByCanon[entry.realPath] ?? const <_MountRecord>[])
+              .where((mount) => mount.fsType != 'overlay')
+              .toList()
+            ..sort(
+              (a, b) => a.mountPoint.length.compareTo(b.mountPoint.length),
+            );
       final mount = candidates.isEmpty ? null : candidates.first;
       final dfRecord = mount == null ? null : df[mount.mountPoint];
 
       final fsType = firstNonEmpty([
         file?.fsType,
         mount?.fsType,
+        blkid[entry.realPath],
       ], fallback: 'raw');
       var sizeBytes = file?.sizeBytes ?? 0;
       if (sizeBytes <= 0 && dfRecord != null) {
@@ -209,8 +214,7 @@ class PartitionParser {
           mountOptions: mount?.options ?? '',
           sizeBytes: sizeBytes,
           usedBytes: dfRecord == null ? null : dfRecord.usedKb * 1024,
-          availableBytes:
-              dfRecord == null ? null : dfRecord.availableKb * 1024,
+          availableBytes: dfRecord == null ? null : dfRecord.availableKb * 1024,
           dfTotalBytes: dfRecord == null ? null : dfRecord.totalKb * 1024,
           fsErrors: file?.errors,
           flashLife: life,
@@ -243,8 +247,9 @@ class PartitionParser {
       if (!line.startsWith('E|')) continue;
       final parts = line.split('|');
       if (parts.length < 5) continue;
-      final kind =
-          parts[1] == 'L' ? PartitionKind.logical : PartitionKind.physical;
+      final kind = parts[1] == 'L'
+          ? PartitionKind.logical
+          : PartitionKind.physical;
       final name = parts[2].trim();
       final linkPath = parts[3].trim();
       final realPath = parts[4].trim();
@@ -325,6 +330,28 @@ class PartitionParser {
     return records;
   }
 
+  /// Parses batched `blkid` output such as
+  /// `/dev/block/sda12: TYPE="ext4" LABEL="..."`.
+  ///
+  /// Filesystem types for mounted partitions come from `/proc/mounts`; this
+  /// map fills in the type for unmounted partitions without starting a root
+  /// process for each one.
+  static Map<String, String> _parseBlkid(String content) {
+    final types = <String, String>{};
+    final typePattern = RegExp(r'TYPE="([^"]*)"');
+    for (final rawLine in content.split('\n')) {
+      final line = rawLine.replaceAll('\r', '').trim();
+      final colon = line.indexOf(':');
+      if (colon <= 0) continue;
+      final path = line.substring(0, colon).trim();
+      final match = typePattern.firstMatch(line.substring(colon + 1));
+      if (path.isEmpty || match == null) continue;
+      final type = match.group(1)?.trim() ?? '';
+      if (type.isNotEmpty) types[path] = type;
+    }
+    return types;
+  }
+
   static _HealthValues _evaluateHealth({
     required int? errors,
     required String flashLife,
@@ -340,7 +367,11 @@ class PartitionParser {
 
     var health = PartitionHealth.good;
     void raise(PartitionHealth next) {
-      final rank = {PartitionHealth.good: 0, PartitionHealth.warning: 1, PartitionHealth.critical: 2};
+      final rank = {
+        PartitionHealth.good: 0,
+        PartitionHealth.warning: 1,
+        PartitionHealth.critical: 2,
+      };
       if (rank[next]! > rank[health]!) health = next;
     }
 
@@ -373,7 +404,8 @@ class PartitionParser {
       hasSignal = true;
       notes.add('存储健康 $deviceHealthLabel');
       final lower = deviceHealthLabel.toLowerCase();
-      if (RegExp(r'fatal|fail|critical|unsafe|dead|offline|error').hasMatch(lower)) {
+      if (RegExp(r'fatal|fail|critical|unsafe|dead|offline|error')
+          .hasMatch(lower)) {
         raise(PartitionHealth.critical);
       } else if (lower.contains('warn')) {
         raise(PartitionHealth.warning);
@@ -398,8 +430,8 @@ class PartitionParser {
       final verdict = health == PartitionHealth.critical
           ? '检测到异常信号，请尽快备份重要数据。'
           : health == PartitionHealth.warning
-              ? '存在需要注意的信号，建议及时备份。'
-              : '未发现异常。';
+          ? '存在需要注意的信号，建议及时备份。'
+          : '未发现异常。';
       healthNote = '${notes.join('；')}。$verdict';
     }
 

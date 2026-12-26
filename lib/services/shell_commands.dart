@@ -144,7 +144,15 @@ exit 0
 ''';
 
   static const String partitions = r'''
+UNIQUE=""
 BLKID_CMD=""
+BLOCKDEV_CMD=""
+TIMEOUT_CMD=""
+if command -v timeout >/dev/null 2>&1; then
+  TIMEOUT_CMD="timeout"
+elif [ -x /system/bin/toybox ] && /system/bin/toybox timeout 1 true >/dev/null 2>&1; then
+  TIMEOUT_CMD="/system/bin/toybox timeout"
+fi
 if command -v blkid >/dev/null 2>&1; then
   BLKID_CMD="blkid"
 elif [ -x /system/bin/toybox ]; then
@@ -153,6 +161,11 @@ elif [ -x /data/adb/ksu/bin/busybox ]; then
   BLKID_CMD="/data/adb/ksu/bin/busybox blkid"
 elif [ -x /data/adb/magisk/busybox ]; then
   BLKID_CMD="/data/adb/magisk/busybox blkid"
+fi
+if command -v blockdev >/dev/null 2>&1; then
+  BLOCKDEV_CMD="blockdev"
+elif [ -x /system/bin/toybox ]; then
+  BLOCKDEV_CMD="/system/bin/toybox blockdev"
 fi
 echo '@@CL:MOUNTS@@'
 while read -r src mnt fs opts rest; do
@@ -165,7 +178,11 @@ while read -r src mnt fs opts rest; do
   esac
 done < /proc/mounts
 echo '@@CL:DF@@'
-df -kP 2>/dev/null || df -k 2>/dev/null || true
+if [ -n "$TIMEOUT_CMD" ]; then
+  $TIMEOUT_CMD 8 df -kP 2>/dev/null || true
+else
+  df -kP 2>/dev/null || df -k 2>/dev/null || true
+fi
 echo '@@CL:ENTRIES@@'
 for dir in /dev/block/by-name /dev/block/bootdevice/by-name /dev/block/platform/*/by-name; do
   [ -d "$dir" ] || continue
@@ -175,6 +192,10 @@ for dir in /dev/block/by-name /dev/block/bootdevice/by-name /dev/block/platform/
     real=$(readlink -f "$f" 2>/dev/null)
     [ -z "$real" ] && real="$f"
     printf 'E|P|%s|%s|%s\n' "$name" "$f" "$real"
+    case " $UNIQUE " in
+      *" $real "*) ;;
+      *) UNIQUE="$UNIQUE $real" ;;
+    esac
   done
 done
 if [ -d /dev/block/mapper ]; then
@@ -184,36 +205,52 @@ if [ -d /dev/block/mapper ]; then
     real=$(readlink -f "$f" 2>/dev/null)
     [ -z "$real" ] && real="$f"
     printf 'E|L|%s|%s|%s\n' "$name" "$f" "$real"
+    case " $UNIQUE " in
+      *" $real "*) ;;
+      *) UNIQUE="$UNIQUE $real" ;;
+    esac
   done
 fi
 echo '@@CL:FILES@@'
-for dir in /dev/block/by-name /dev/block/bootdevice/by-name /dev/block/platform/*/by-name /dev/block/mapper; do
-  [ -d "$dir" ] || continue
-  for f in "$dir"/*; do
-    [ -e "$f" ] || continue
-    real=$(readlink -f "$f" 2>/dev/null)
-    [ -z "$real" ] && real="$f"
-    base=${real##*/}
-    size=$(cat "/sys/class/block/$base/size" 2>/dev/null)
-    if [ -z "$size" ] && command -v blockdev >/dev/null 2>&1; then
-      sizeb=$(blockdev --getsize64 "$real" 2>/dev/null)
-      [ -n "$sizeb" ] && size=$((sizeb / 512))
+for real in $UNIQUE; do
+  base=${real##*/}
+  size=""
+  ro=""
+  err=""
+  life=""
+  eol=""
+  health=""
+  state=""
+  [ -r "/sys/class/block/$base/size" ] && IFS= read -r size < "/sys/class/block/$base/size"
+  if [ -z "$size" ] && [ -n "$BLOCKDEV_CMD" ]; then
+    if [ -n "$TIMEOUT_CMD" ]; then
+      sizeb=$($TIMEOUT_CMD 2 $BLOCKDEV_CMD --getsize64 "$real" 2>/dev/null)
+    else
+      sizeb=$($BLOCKDEV_CMD --getsize64 "$real" 2>/dev/null)
     fi
-    ro=$(cat "/sys/class/block/$base/ro" 2>/dev/null)
-    err=$(cat "/sys/fs/ext4/$base/errors_count" 2>/dev/null)
-    parent=$(basename "$(readlink -f "/sys/class/block/$base/.." 2>/dev/null)" 2>/dev/null)
+    [ -n "$sizeb" ] && size=$((sizeb / 512))
+  fi
+  [ -r "/sys/class/block/$base/ro" ] && IFS= read -r ro < "/sys/class/block/$base/ro"
+  [ -r "/sys/fs/ext4/$base/errors_count" ] && IFS= read -r err < "/sys/fs/ext4/$base/errors_count"
+  parent_path=$(readlink -f "/sys/class/block/$base/.." 2>/dev/null)
+  parent=${parent_path##*/}
+  if [ -n "$parent" ]; then
     pdir="/sys/class/block/$parent/device"
-    life=$(cat "$pdir/life_time" 2>/dev/null)
-    eol=$(cat "$pdir/pre_eol_info" 2>/dev/null)
-    health=$(cat "$pdir/health" 2>/dev/null)
-    state=$(cat "$pdir/state" 2>/dev/null)
-    fst=""
-    if [ -n "$BLKID_CMD" ]; then
-      fst=$($BLKID_CMD "$real" 2>/dev/null | sed -n 's/.*TYPE="\([^"]*\)".*/\1/p' | head -n 1)
-    fi
-    printf 'F|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$real" "$size" "$ro" "$err" "$life" "$eol" "$fst" "$health" "$state" "$base"
-  done
+    [ -r "$pdir/life_time" ] && IFS= read -r life < "$pdir/life_time"
+    [ -r "$pdir/pre_eol_info" ] && IFS= read -r eol < "$pdir/pre_eol_info"
+    [ -r "$pdir/health" ] && IFS= read -r health < "$pdir/health"
+    [ -r "$pdir/state" ] && IFS= read -r state < "$pdir/state"
+  fi
+  printf 'F|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$real" "$size" "$ro" "$err" "$life" "$eol" "" "$health" "$state" "$base"
 done
+echo '@@CL:BLKID@@'
+if [ -n "$BLKID_CMD" ] && [ -n "$UNIQUE" ]; then
+  if [ -n "$TIMEOUT_CMD" ]; then
+    $TIMEOUT_CMD 12 $BLKID_CMD $UNIQUE 2>/dev/null || true
+  else
+    $BLKID_CMD $UNIQUE 2>/dev/null || true
+  fi
+fi
 echo '@@CL:END@@'
 exit 0
 ''';

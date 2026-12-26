@@ -102,7 +102,6 @@ class _DeviceHero extends StatelessWidget {
     final hasOs = android.osName.isNotEmpty;
     return GlassCard(
       radius: 30,
-      shine: true,
       padding: const EdgeInsets.all(21),
       onTap: onTap,
       semanticLabel: '打开设备信息',
@@ -261,7 +260,6 @@ class _CpuCard extends StatelessWidget {
     final peak = _peakFrequencyKhz();
     return GlassCard(
       radius: 28,
-      shine: true,
       padding: const EdgeInsets.fromLTRB(18, 17, 18, 17),
       onTap: onTap,
       semanticLabel: '打开处理器',

@@ -24,7 +24,13 @@ void main() {
     );
     expect(
       partitions.map((p) => p.name),
-      containsAll(<String>['super', 'boot_a', 'userdata', 'system', 'vendor_dlkm']),
+      containsAll(<String>[
+        'super',
+        'boot_a',
+        'userdata',
+        'system',
+        'vendor_dlkm',
+      ]),
     );
 
     final names = partitions.map((p) => p.name).toList();
@@ -92,6 +98,39 @@ void main() {
     final superPartition = fixturePartitionNamed('super');
     expect(superPartition.sizeBytes, 9728 * 1024 * 1024);
     expect(superPartition.fsTypeLabel, 'raw');
+  });
+
+  test('uses batched blkid output for unmounted filesystem types', () {
+    const device = '/dev/block/sda40';
+    final fileLine = <String>[
+      'F',
+      device,
+      '2048',
+      '0',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'sda40',
+    ].join('|');
+    final raw =
+        '''
+@@CL:MOUNTS@@
+@@CL:DF@@
+@@CL:ENTRIES@@
+E|P|metadata|/dev/block/by-name/metadata|$device
+@@CL:FILES@@
+$fileLine
+@@CL:BLKID@@
+$device: TYPE="ext4" LABEL="metadata"
+@@CL:END@@
+''';
+    final metadata = PartitionParser.parse(raw).single;
+    expect(metadata.name, 'metadata');
+    expect(metadata.fsTypeLabel, 'ext4');
+    expect(metadata.mounted, isFalse);
   });
 
   test('keeps filesystem error counts and mounted ext4 persist', () {

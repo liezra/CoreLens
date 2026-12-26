@@ -87,7 +87,6 @@ class GlassCard extends StatelessWidget {
     this.dense = false,
     this.backdropBlur = false,
     this.onTap,
-    this.shine = false,
     this.haptic = true,
     this.semanticLabel,
   });
@@ -99,7 +98,6 @@ class GlassCard extends StatelessWidget {
   final bool dense;
   final bool backdropBlur;
   final VoidCallback? onTap;
-  final bool shine;
   final bool haptic;
   final String? semanticLabel;
 
@@ -123,13 +121,7 @@ class GlassCard extends StatelessWidget {
           colors: fill,
         ),
       ),
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: <Widget>[
-          Padding(padding: padding, child: child),
-          if (shine) const Positioned.fill(child: _GlassSheen()),
-        ],
-      ),
+      child: Padding(padding: padding, child: child),
     );
 
     surface = ClipRRect(borderRadius: innerRadius, child: surface);
@@ -241,47 +233,3 @@ class GlassIconButton extends StatelessWidget {
 
 /// A frozen diagonal light band. It gives glass cards the same prismatic sheen
 /// as the animated sweep without scheduling a repaint on every frame.
-class _GlassSheen extends StatelessWidget {
-  const _GlassSheen();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = CorePalette.of(context);
-    final bandStrength = p.isDark ? 0.13 : 0.30;
-    return IgnorePointer(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final height = constraints.maxHeight;
-          return Stack(
-            children: <Widget>[
-              Positioned(
-                left: width * 0.06,
-                top: -height * 0.7,
-                child: Transform.rotate(
-                  angle: -0.36,
-                  child: Container(
-                    width: width * 0.26,
-                    height: height * 2.4,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: <Color>[
-                          Colors.transparent,
-                          Colors.white.withValues(alpha: bandStrength),
-                          Colors.transparent,
-                        ],
-                        stops: const <double>[0.05, 0.5, 0.95],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}

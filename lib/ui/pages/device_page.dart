@@ -275,7 +275,6 @@ class _DeviceIdentityCard extends StatelessWidget {
     final cpu = report.cpu;
     return GlassCard(
       radius: 30,
-      shine: true,
       padding: const EdgeInsets.all(20),
       child: Stack(
         clipBehavior: Clip.none,

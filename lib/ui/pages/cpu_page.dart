@@ -144,7 +144,6 @@ class _CpuHero extends StatelessWidget {
     final p = CorePalette.of(context);
     return GlassCard(
       radius: 30,
-      shine: true,
       padding: const EdgeInsets.all(20),
       child: Stack(
         clipBehavior: Clip.none,

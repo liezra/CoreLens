@@ -292,7 +292,7 @@ class AppController extends ChangeNotifier {
     try {
       final output = await backend.run(
         ShellCommands.partitions,
-        timeout: const Duration(seconds: 40),
+        timeout: const Duration(seconds: 60),
       );
       if (_disposed) return;
       partitions = SectionState<List<PartitionInfo>>(

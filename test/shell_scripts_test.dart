@@ -11,8 +11,10 @@ void main() {
     'cpuSample': ShellCommands.cpuSample,
     'kernelConfig': ShellCommands.kernelConfig,
     'partitions': ShellCommands.partitions,
-    'backupKillTemplate': ShellCommands.backupKillTemplate
-        .replaceAll('__PIDFILE__', shellQuote('/data/local/tmp/corelens_backup.pid')),
+    'backupKillTemplate': ShellCommands.backupKillTemplate.replaceAll(
+      '__PIDFILE__',
+      shellQuote('/data/local/tmp/corelens_backup.pid'),
+    ),
   };
 
   for (final entry in scripts.entries) {
@@ -36,4 +38,18 @@ void main() {
     expect(shellQuote('/dev/block/sda6'), "'/dev/block/sda6'");
     expect(shellQuote("a'b"), "'a'\\''b'");
   });
+
+  test(
+    'partition scan batches blkid and avoids per-attribute subprocesses',
+    () {
+      final script = ShellCommands.partitions;
+      expect(script, contains('@@CL:BLKID@@'));
+      expect(script, contains('TIMEOUT_CMD'));
+      // The primary df invocation goes through the bounded external command
+      // wrapper; attribute reads use shell builtins, not `cat`.
+      expect(script, contains(r'$TIMEOUT_CMD 8 df -kP'));
+      expect(script, isNot(contains(r'fst=$($BLKID_CMD')));
+      expect(RegExp(r'^\s*cat\s', multiLine: true).hasMatch(script), isFalse);
+    },
+  );
 }

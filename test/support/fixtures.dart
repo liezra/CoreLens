@@ -221,21 +221,111 @@ const int _mib = 1024 * 1024;
 const int _gib = 1024 * 1024 * 1024;
 
 const List<_PartitionSeed> _physicalPartitions = <_PartitionSeed>[
-  _PartitionSeed(name: 'abl_a', logical: false, node: 'sda1', sizeBytes: 8 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'abl_b', logical: false, node: 'sda2', sizeBytes: 8 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'xbl_a', logical: false, node: 'sda3', sizeBytes: 4 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'xbl_b', logical: false, node: 'sda4', sizeBytes: 4 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'super', logical: false, node: 'sda5', sizeBytes: 9728 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'boot_a', logical: false, node: 'sda6', sizeBytes: 96 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'boot_b', logical: false, node: 'sda7', sizeBytes: 96 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'init_boot_a', logical: false, node: 'sda8', sizeBytes: 8 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'init_boot_b', logical: false, node: 'sda9', sizeBytes: 8 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'vendor_boot_a', logical: false, node: 'sda10', sizeBytes: 64 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'vendor_boot_b', logical: false, node: 'sda11', sizeBytes: 64 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'dtbo_a', logical: false, node: 'sda12', sizeBytes: 24 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'dtbo_b', logical: false, node: 'sda13', sizeBytes: 24 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'vbmeta_a', logical: false, node: 'sda14', sizeBytes: 8 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'vbmeta_b', logical: false, node: 'sda15', sizeBytes: 8 * _mib, fsType: 'raw'),
+  _PartitionSeed(
+    name: 'abl_a',
+    logical: false,
+    node: 'sda1',
+    sizeBytes: 8 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'abl_b',
+    logical: false,
+    node: 'sda2',
+    sizeBytes: 8 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'xbl_a',
+    logical: false,
+    node: 'sda3',
+    sizeBytes: 4 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'xbl_b',
+    logical: false,
+    node: 'sda4',
+    sizeBytes: 4 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'super',
+    logical: false,
+    node: 'sda5',
+    sizeBytes: 9728 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'boot_a',
+    logical: false,
+    node: 'sda6',
+    sizeBytes: 96 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'boot_b',
+    logical: false,
+    node: 'sda7',
+    sizeBytes: 96 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'init_boot_a',
+    logical: false,
+    node: 'sda8',
+    sizeBytes: 8 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'init_boot_b',
+    logical: false,
+    node: 'sda9',
+    sizeBytes: 8 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'vendor_boot_a',
+    logical: false,
+    node: 'sda10',
+    sizeBytes: 64 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'vendor_boot_b',
+    logical: false,
+    node: 'sda11',
+    sizeBytes: 64 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'dtbo_a',
+    logical: false,
+    node: 'sda12',
+    sizeBytes: 24 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'dtbo_b',
+    logical: false,
+    node: 'sda13',
+    sizeBytes: 24 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'vbmeta_a',
+    logical: false,
+    node: 'sda14',
+    sizeBytes: 8 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'vbmeta_b',
+    logical: false,
+    node: 'sda15',
+    sizeBytes: 8 * _mib,
+    fsType: 'raw',
+  ),
   _PartitionSeed(
     name: 'metadata',
     logical: false,
@@ -267,20 +357,104 @@ const List<_PartitionSeed> _physicalPartitions = <_PartitionSeed>[
     availableKb: 24576,
     errors: 0,
   ),
-  _PartitionSeed(name: 'misc', logical: false, node: 'sda19', sizeBytes: 1 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'modem_a', logical: false, node: 'sda20', sizeBytes: 128 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'modem_b', logical: false, node: 'sda21', sizeBytes: 128 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'modemst1', logical: false, node: 'sda22', sizeBytes: 3 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'modemst2', logical: false, node: 'sda23', sizeBytes: 3 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'fsc', logical: false, node: 'sda24', sizeBytes: 3 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'fsg', logical: false, node: 'sda25', sizeBytes: 3 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'devinfo', logical: false, node: 'sda26', sizeBytes: 1 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'logo_a', logical: false, node: 'sda27', sizeBytes: 16 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'logo_b', logical: false, node: 'sda28', sizeBytes: 16 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'apdp', logical: false, node: 'sda29', sizeBytes: 1 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'frp', logical: false, node: 'sda30', sizeBytes: 1 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'keystore', logical: false, node: 'sda31', sizeBytes: 1 * _mib, fsType: 'raw'),
-  _PartitionSeed(name: 'countrycode', logical: false, node: 'sda32', sizeBytes: 1 * _mib, fsType: 'raw'),
+  _PartitionSeed(
+    name: 'misc',
+    logical: false,
+    node: 'sda19',
+    sizeBytes: 1 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'modem_a',
+    logical: false,
+    node: 'sda20',
+    sizeBytes: 128 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'modem_b',
+    logical: false,
+    node: 'sda21',
+    sizeBytes: 128 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'modemst1',
+    logical: false,
+    node: 'sda22',
+    sizeBytes: 3 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'modemst2',
+    logical: false,
+    node: 'sda23',
+    sizeBytes: 3 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'fsc',
+    logical: false,
+    node: 'sda24',
+    sizeBytes: 3 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'fsg',
+    logical: false,
+    node: 'sda25',
+    sizeBytes: 3 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'devinfo',
+    logical: false,
+    node: 'sda26',
+    sizeBytes: 1 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'logo_a',
+    logical: false,
+    node: 'sda27',
+    sizeBytes: 16 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'logo_b',
+    logical: false,
+    node: 'sda28',
+    sizeBytes: 16 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'apdp',
+    logical: false,
+    node: 'sda29',
+    sizeBytes: 1 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'frp',
+    logical: false,
+    node: 'sda30',
+    sizeBytes: 1 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'keystore',
+    logical: false,
+    node: 'sda31',
+    sizeBytes: 1 * _mib,
+    fsType: 'raw',
+  ),
+  _PartitionSeed(
+    name: 'countrycode',
+    logical: false,
+    node: 'sda32',
+    sizeBytes: 1 * _mib,
+    fsType: 'raw',
+  ),
 ];
 
 const List<_PartitionSeed> _logicalPartitions = <_PartitionSeed>[
@@ -375,9 +549,9 @@ const List<_PartitionSeed> _logicalPartitions = <_PartitionSeed>[
 ];
 
 List<_PartitionSeed> get _allPartitionSeeds => <_PartitionSeed>[
-      ..._physicalPartitions,
-      ..._logicalPartitions,
-    ];
+  ..._physicalPartitions,
+  ..._logicalPartitions,
+];
 
 /// stdout of `ShellCommands.partitions`.
 String partitionsFixture() {
@@ -388,8 +562,8 @@ String partitionsFixture() {
     final options = seed.readOnly
         ? 'ro,seclabel,relatime'
         : seed.fsType == 'f2fs'
-            ? 'rw,lazytime,seclabel,background_gc=on'
-            : 'rw,seclabel,relatime';
+        ? 'rw,lazytime,seclabel,background_gc=on'
+        : 'rw,seclabel,relatime';
     buffer.writeln(
       'M|/dev/block/${seed.node}|/dev/block/${seed.node}|'
       '${seed.mountPoint}|${seed.fsType}|$options',
@@ -428,11 +602,27 @@ String partitionsFixture() {
     final life = seed.logical ? '' : '0x01 0x02';
     final eol = seed.logical ? '' : '0x01';
     final state = seed.logical ? '' : 'running';
-    final fsType = seed.fsType == 'raw' ? '' : seed.fsType;
     buffer.writeln(
-      'F|/dev/block/${seed.node}|$sizeBlocks|0|$errors|$life|$eol|'
-      '$fsType||$state|${seed.node}',
+      <String>[
+        'F',
+        '/dev/block/${seed.node}',
+        '$sizeBlocks',
+        '0',
+        errors,
+        life,
+        eol,
+        '',
+        '',
+        state,
+        seed.node,
+      ].join('|'),
     );
+  }
+
+  buffer.writeln('@@CL:BLKID@@');
+  for (final seed in _allPartitionSeeds) {
+    if (seed.fsType == 'raw') continue;
+    buffer.writeln('/dev/block/${seed.node}: TYPE="${seed.fsType}"');
   }
 
   buffer.writeln('@@CL:END@@');
@@ -440,10 +630,13 @@ String partitionsFixture() {
 }
 
 int fixtureUserdataSizeBytes() {
-  return _physicalPartitions.firstWhere((seed) => seed.name == 'userdata').sizeBytes;
+  return _physicalPartitions
+      .firstWhere((seed) => seed.name == 'userdata')
+      .sizeBytes;
 }
 
-List<PartitionInfo> fixturePartitions() => PartitionParser.parse(partitionsFixture());
+List<PartitionInfo> fixturePartitions() =>
+    PartitionParser.parse(partitionsFixture());
 
 PartitionInfo fixturePartitionNamed(String name) {
   return fixturePartitions().firstWhere((partition) => partition.name == name);
@@ -467,8 +660,26 @@ const List<int> _fixtureBusyPermille = <int>[
 /// Builds two consecutive `/proc/stat` + cpufreq samples for the CPU monitor.
 String cpuSampleFixture({required bool second}) {
   final frequencies = second
-      ? <int>[2803200, 2400000, 2016000, 1800000, 1400000, 1200000, 998400, 768000]
-      : <int>[2200000, 1900000, 1700000, 1500000, 1200000, 1100000, 800000, 600000];
+      ? <int>[
+          2803200,
+          2400000,
+          2016000,
+          1800000,
+          1400000,
+          1200000,
+          998400,
+          768000,
+        ]
+      : <int>[
+          2200000,
+          1900000,
+          1700000,
+          1500000,
+          1200000,
+          1100000,
+          800000,
+          600000,
+        ];
   const totalDelta = 100000;
 
   final aggregate = List<int>.filled(10, 0);
@@ -487,7 +698,18 @@ String cpuSampleFixture({required bool second}) {
       user += busy;
       idle += totalDelta - busy;
     }
-    final values = <int>[user, nice, system, idle, iowait, irq, softirq, steal, 0, 0];
+    final values = <int>[
+      user,
+      nice,
+      system,
+      idle,
+      iowait,
+      irq,
+      softirq,
+      steal,
+      0,
+      0,
+    ];
     for (var field = 0; field < 10; field++) {
       aggregate[field] += values[field];
     }
@@ -509,15 +731,62 @@ String cpuSampleFixture({required bool second}) {
 /// samples as [cpuSampleFixture].
 List<String> cpuSeriesFixture({int count = 34}) {
   const patterns = <double>[
-    1.00, 0.88, 0.76, 0.82, 0.95, 1.18, 1.45, 1.62, 1.40, 1.15, 0.92, 0.78,
-    0.70, 0.82, 1.02, 1.28, 1.55, 1.70, 1.48, 1.18, 0.95, 0.80, 0.72, 0.85,
-    1.08, 1.32, 1.50, 1.30, 1.05, 0.88, 0.78, 0.86, 1.00, 1.20, 1.40, 1.20,
+    1.00,
+    0.88,
+    0.76,
+    0.82,
+    0.95,
+    1.18,
+    1.45,
+    1.62,
+    1.40,
+    1.15,
+    0.92,
+    0.78,
+    0.70,
+    0.82,
+    1.02,
+    1.28,
+    1.55,
+    1.70,
+    1.48,
+    1.18,
+    0.95,
+    0.80,
+    0.72,
+    0.85,
+    1.08,
+    1.32,
+    1.50,
+    1.30,
+    1.05,
+    0.88,
+    0.78,
+    0.86,
+    1.00,
+    1.20,
+    1.40,
+    1.20,
   ];
   const baseFrequencies = <int>[
-    2803200, 2400000, 2016000, 1800000, 1400000, 1200000, 998400, 768000,
+    2803200,
+    2400000,
+    2016000,
+    1800000,
+    1400000,
+    1200000,
+    998400,
+    768000,
   ];
   const startupFrequencies = <int>[
-    2200000, 1900000, 1700000, 1500000, 1200000, 1100000, 800000, 600000,
+    2200000,
+    1900000,
+    1700000,
+    1500000,
+    1200000,
+    1100000,
+    800000,
+    600000,
   ];
 
   final user = <int>[for (var i = 0; i < 8; i++) 100000 + i * 10000];
@@ -562,9 +831,7 @@ List<String> cpuSeriesFixture({int count = 34}) {
 
   final samples = <String>[emit(startupFrequencies)];
   for (var step = 1; step < count; step++) {
-    final factor = step == 1
-        ? 1.0
-        : patterns[(step - 2) % patterns.length];
+    final factor = step == 1 ? 1.0 : patterns[(step - 2) % patterns.length];
     for (var i = 0; i < 8; i++) {
       final fraction = (_fixtureBusyPermille[i] / 1000 * factor)
           .clamp(0.01, 0.97)

@@ -275,7 +275,6 @@ class _PartitionSummaryCard extends StatelessWidget {
 
     return GlassCard(
       radius: 30,
-      shine: true,
       padding: const EdgeInsets.all(19),
       child: Stack(
         clipBehavior: Clip.none,

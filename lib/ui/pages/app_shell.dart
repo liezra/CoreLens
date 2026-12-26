@@ -312,7 +312,7 @@ class _GlassDock extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final count = _destinations.length;

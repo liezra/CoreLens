@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.0.3] - 2026-12-26
+
+### Fixed
+
+- **Dock glass was too opaque** — lowered the baked light/dark capsule fill
+  opacity again so the local `BackdropFilter` (24 dp) is clearly visible, while
+  keeping the clean Miuix rim, selection indicator and icon geometry.
+- **Dark diagonal streaks on cards** — removed the static diagonal glint
+  overlay (`_GlassSheen`) from every card. The texture only used white, but
+  the full-screen background gradient made its edges read as two dark diagonal
+  lines, especially on the overview and processor hero cards. Cards now use a
+  smooth translucent gradient plus prismatic rim only.
+- **Partitions page timed out** — the root shell scan previously spawned
+  roughly a thousand short-lived processes (`cat`, `sed`, `head`, `basename`,
+  and one `blkid` per directory entry), which could exceed the 40 s command
+  timeout on devices with many by-name/mapper entries.
+  - The scan now resolves unique block devices, reads sysfs attributes with
+    shell builtins, batches filesystem probing through a single bounded
+    `blkid`, and wraps `df`/`blkid`/`blockdev` with a shell timeout.
+  - Partition `blkid` output is parsed as an optional `@@CL:BLKID@@` section.
+  - The command timeout is raised to 60 s as a safety margin.
+
+### Tests
+
+- 63 tests now cover batched `blkid` filesystem detection and guard against
+  per-attribute subprocess spawning and unbounded df/blkid calls.
+
 ## [1.0.2] - 2026-12-26
 
 ### Fixed

@@ -142,7 +142,6 @@ class RootRequestingView extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
                 GlassCard(
-                  shine: true,
                   radius: 30,
                   padding: const EdgeInsets.all(22),
                   child: Column(
@@ -379,7 +378,6 @@ class RootDeniedView extends StatelessWidget {
                 const SizedBox(height: 24),
                 GlassCard(
                   radius: 28,
-                  shine: true,
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
