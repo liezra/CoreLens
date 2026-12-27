@@ -1,4 +1,6 @@
 import 'package:corelens/models/partition_info.dart';
+import 'package:corelens/models/storage_chip.dart';
+import 'package:corelens/services/backup_service.dart';
 import 'package:corelens/services/partition_parser.dart';
 
 /// Shared demo data for tests and visual previews. It models a HyperOS 4
@@ -625,6 +627,19 @@ String partitionsFixture() {
     buffer.writeln('/dev/block/${seed.node}: TYPE="${seed.fsType}"');
   }
 
+  buffer.writeln('@@CL:STORAGE@@');
+  buffer.writeln('TYPE=ufs');
+  buffer.writeln('NAME=KLUED4G1GE-B0B1');
+  buffer.writeln('LIFE=0x01 0x02');
+  buffer.writeln('EOL=0x01');
+  buffer.writeln('HEALTH=');
+  buffer.writeln('STATE=running');
+
+  buffer.writeln('@@CL:BACKUPS@@');
+  buffer.writeln('B|CoreLens_system_20261226-160000-123.img');
+  buffer.writeln('B|CoreLens_system_20261225-091500-456.img');
+  buffer.writeln('B|CoreLens_xbl_a_20261224-203000-789.img');
+
   buffer.writeln('@@CL:END@@');
   return buffer.toString();
 }
@@ -637,6 +652,12 @@ int fixtureUserdataSizeBytes() {
 
 List<PartitionInfo> fixturePartitions() =>
     PartitionParser.parse(partitionsFixture());
+
+StorageChipInfo? fixtureStorageChip() =>
+    PartitionParser.parseStorageChip(partitionsFixture());
+
+Map<String, int> fixtureBackupCounts() =>
+    BackupService.parseBackupCounts(partitionsFixture());
 
 PartitionInfo fixturePartitionNamed(String name) {
   return fixturePartitions().firstWhere((partition) => partition.name == name);

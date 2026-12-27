@@ -1,5 +1,6 @@
 import '../core/formatters.dart';
 import '../models/partition_info.dart';
+import '../models/storage_chip.dart';
 import 'section_utils.dart';
 
 class _RawEntry {
@@ -240,6 +241,55 @@ class PartitionParser {
     return partitions;
   }
 
+  /// Parses the optional `@@CL:STORAGE@@` section produced by the partition
+  /// scan. Returns `null` when the section is absent (for example when the
+  /// kernel exposes neither UFS nor eMMC sysfs nodes).
+  static StorageChipInfo? parseStorageChip(String raw) {
+    final sections = splitMarkedSections(raw);
+    final content = sections['STORAGE'];
+    if (content == null) return null;
+    final values = parseKeyValueLines(content);
+    final typeRaw = (values['TYPE'] ?? '').trim().toLowerCase();
+    final type = typeRaw == 'ufs'
+        ? StorageChipType.ufs
+        : typeRaw == 'emmc'
+        ? StorageChipType.emmc
+        : StorageChipType.unknown;
+    final life = values['LIFE'] ?? '';
+    final preEol = values['EOL'] ?? '';
+    final deviceHealth = values['HEALTH'] ?? '';
+    final deviceState = values['STATE'] ?? '';
+    final evaluated = _evaluateHealth(
+      errors: null,
+      flashLife: life,
+      preEol: preEol,
+      deviceHealth: deviceHealth,
+      deviceState: deviceState,
+      eolPrefix: type == StorageChipType.ufs ? 'UFS 寿命预警' : 'eMMC 寿命预警',
+    );
+    final hasLifeValue = RegExp(r'0x[0-9a-fA-F]+')
+        .allMatches(life)
+        .any((match) => (parseIntAuto(match.group(0)) ?? 0) != 0);
+    final hasHealthData =
+        hasLifeValue ||
+        evaluated.preEolLabel.isNotEmpty ||
+        deviceHealth.trim().isNotEmpty ||
+        deviceState.trim().isNotEmpty;
+    return StorageChipInfo(
+      type: type,
+      name: (values['NAME'] ?? '').trim(),
+      lifeLabel: evaluated.flashLifeLabel,
+      preEolLabel: evaluated.preEolLabel,
+      deviceHealthLabel: evaluated.deviceHealthLabel,
+      deviceStateLabel: evaluated.deviceStateLabel,
+      health: evaluated.health,
+      hasHealthData: hasHealthData,
+      healthNote: hasHealthData
+          ? evaluated.healthNote
+          : '内核未暴露寿命 / EOL / 健康数据，无法判断芯片健康状态。',
+    );
+  }
+
   static List<_RawEntry> _parseEntries(String content) {
     final entries = <_RawEntry>[];
     for (final rawLine in content.split('\n')) {
@@ -358,6 +408,7 @@ class PartitionParser {
     required String preEol,
     required String deviceHealth,
     required String deviceState,
+    String eolPrefix = 'eMMC 寿命预警',
   }) {
     final flashLifeLabel = _flashLifeLabel(flashLife);
     final preEolValue = parseIntAuto(preEol);
@@ -395,7 +446,7 @@ class PartitionParser {
 
     if (preEolValue != null && preEolValue != 0) {
       hasSignal = true;
-      notes.add('eMMC 寿命预警 $preEolLabel');
+      notes.add('$eolPrefix $preEolLabel');
       if (preEolValue == 2) raise(PartitionHealth.warning);
       if (preEolValue >= 3) raise(PartitionHealth.critical);
     }

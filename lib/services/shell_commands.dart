@@ -4,6 +4,10 @@
 class ShellCommands {
   ShellCommands._();
 
+  /// Public Downloads folder shared with [BackupService.destinationDir].
+  static const String backupDirectory =
+      '/storage/emulated/0/Download/CoreLens/Backups';
+
   static const String rootGrant = r'''
 if [ "$(id -u)" != "0" ]; then
   echo "uid=$(id -u)"
@@ -143,7 +147,7 @@ fi
 exit 0
 ''';
 
-  static const String partitions = r'''
+  static const String _partitionsTemplate = r'''
 UNIQUE=""
 BLKID_CMD=""
 BLOCKDEV_CMD=""
@@ -243,6 +247,197 @@ for real in $UNIQUE; do
   fi
   printf 'F|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$real" "$size" "$ro" "$err" "$life" "$eol" "" "$health" "$state" "$base"
 done
+echo '@@CL:STORAGE@@'
+chip_type="unknown"
+primary=""
+resolve_storage_device() {
+  _node="$1"
+  _depth=0
+  while [ -n "$_node" ] && [ "$_depth" -lt 6 ]; do
+    case "$_node" in
+      mmcblk*|sd*)
+        _parent=$(readlink -f "/sys/class/block/$_node/.." 2>/dev/null)
+        _candidate=${_parent##*/}
+        if [ -n "$_candidate" ] && [ -d "/sys/class/block/$_candidate" ]; then
+          primary="$_candidate"
+          return 0
+        fi
+        ;;
+    esac
+    _next=""
+    for _slave in "/sys/class/block/$_node/slaves"/*; do
+      [ -e "$_slave" ] || continue
+      _next=${_slave##*/}
+      break
+    done
+    [ -n "$_next" ] || return 1
+    _node="$_next"
+    _depth=$((_depth + 1))
+  done
+  return 1
+}
+for link in /dev/block/by-name/userdata /dev/block/bootdevice/by-name/userdata /dev/block/platform/*/by-name/userdata; do
+  [ -e "$link" ] || continue
+  real=$(readlink -f "$link" 2>/dev/null)
+  [ -z "$real" ] && real="$link"
+  node=${real##*/}
+  if resolve_storage_device "$node"; then break; fi
+done
+if [ -z "$primary" ]; then
+  for d in /sys/class/block/mmcblk*; do
+    [ -d "$d" ] || continue
+    name=${d##*/}
+    case "${name#mmcblk}" in
+      *[!0-9]*) continue ;;
+    esac
+    primary="$name"
+    break
+  done
+fi
+if [ -z "$primary" ]; then
+  for d in /sys/class/block/sd*; do
+    [ -d "$d" ] || continue
+    name=${d##*/}
+    case "${name#sd}" in
+      *[!a-z]*) continue ;;
+    esac
+    [ -d "$d/device" ] || continue
+    primary="$name"
+    break
+  done
+fi
+if [ -n "$primary" ]; then
+  case "$primary" in
+    mmcblk*) chip_type="emmc" ;;
+    sd*) chip_type="ufs" ;;
+  esac
+fi
+if [ "$chip_type" = "unknown" ]; then
+  for f in /sys/class/mmc_host/mmc*/mmc*:*/type; do
+    [ -r "$f" ] || continue
+    IFS= read -r host_type < "$f"
+    if [ "$host_type" = "MMC" ]; then
+      chip_type="emmc"
+      break
+    fi
+  done
+fi
+if [ "$chip_type" = "unknown" ]; then
+  for f in /sys/class/scsi_host/host*/proc_name; do
+    [ -r "$f" ] || continue
+    IFS= read -r proc_name < "$f"
+    case "$proc_name" in
+      *ufshcd*)
+        chip_type="ufs"
+        break
+        ;;
+    esac
+  done
+fi
+chip_name=""
+chip_health=""
+chip_state=""
+if [ -n "$primary" ]; then
+  if [ "$chip_type" = "emmc" ]; then
+    for f in "/sys/class/block/$primary/device/name" "/sys/class/block/$primary/device/type"; do
+      [ -r "$f" ] || continue
+      IFS= read -r value < "$f"
+      [ -n "$value" ] || continue
+      chip_name="$value"
+      break
+    done
+  else
+    for f in "/sys/class/block/$primary/device/model" "/sys/class/block/$primary/device/name"; do
+      [ -r "$f" ] || continue
+      IFS= read -r value < "$f"
+      [ -n "$value" ] || continue
+      chip_name="$value"
+      break
+    done
+  fi
+fi
+chip_life=""
+chip_eol=""
+ufs_health_from_dir() {
+  hd="$1"
+  [ -d "$hd" ] || return 1
+  _la=""
+  _lb=""
+  _eo=""
+  [ -r "$hd/life_time_estimation_a" ] && IFS= read -r _la < "$hd/life_time_estimation_a"
+  [ -r "$hd/life_time_estimation_b" ] && IFS= read -r _lb < "$hd/life_time_estimation_b"
+  [ -r "$hd/eol_info" ] && IFS= read -r _eo < "$hd/eol_info"
+  if [ -n "$_la$_lb$_eo" ]; then
+    chip_life="$_la $_lb"
+    chip_eol="$_eo"
+    return 0
+  fi
+  return 1
+}
+ufs_health_from_file() {
+  hf="$1"
+  [ -r "$hf" ] || return 1
+  _la=""
+  _lb=""
+  _eo=""
+  while IFS= read -r _line; do
+    case "$_line" in
+      *bDeviceLifeTimeEstA*=*) _la=${_line#*=} ;;
+      *bDeviceLifeTimeEstB*=*) _lb=${_line#*=} ;;
+      *bPreEOLInfo*=*) _eo=${_line#*=} ;;
+    esac
+  done < "$hf"
+  if [ -n "$_la$_lb$_eo" ]; then
+    chip_life="$_la $_lb"
+    chip_eol="$_eo"
+    return 0
+  fi
+  return 1
+}
+if [ "$chip_type" = "ufs" ]; then
+  if [ -n "$primary" ]; then
+    pdir="/sys/class/block/$primary/device"
+    [ -r "$pdir/state" ] && IFS= read -r chip_state < "$pdir/state"
+  fi
+  for hd in \
+    "/sys/class/block/$primary/device/health_descriptor" \
+    /sys/bus/platform/devices/*.ufs/health_descriptor \
+    /sys/bus/platform/devices/*.ufshc/health_descriptor \
+    /sys/bus/platform/drivers/ufshcd/*/health_descriptor \
+    /sys/devices/platform/soc*/*.ufs/health_descriptor \
+    /sys/devices/platform/soc*/*.ufshc/health_descriptor \
+    /sys/devices/soc*/*ufshc*/health_descriptor; do
+    [ -d "$hd" ] || continue
+    if ufs_health_from_dir "$hd"; then break; fi
+  done
+  if [ -z "$chip_life$chip_eol" ]; then
+    for hf in \
+      "/sys/class/block/$primary/device/health" \
+      /sys/bus/platform/devices/*.ufs/health \
+      /sys/bus/platform/devices/*.ufshc/health \
+      /sys/bus/platform/drivers/ufshcd/*/health \
+      /sys/devices/platform/soc*/*ufshc*/health \
+      /sys/devices/platform/soc*/*.ufs/health \
+      /sys/devices/soc*/*ufshc*/health; do
+      [ -r "$hf" ] || continue
+      if ufs_health_from_file "$hf"; then break; fi
+    done
+  fi
+elif [ "$chip_type" = "emmc" ]; then
+  if [ -n "$primary" ]; then
+    pdir="/sys/class/block/$primary/device"
+    [ -r "$pdir/life_time" ] && IFS= read -r chip_life < "$pdir/life_time"
+    [ -r "$pdir/pre_eol_info" ] && IFS= read -r chip_eol < "$pdir/pre_eol_info"
+    [ -r "$pdir/state" ] && IFS= read -r chip_state < "$pdir/state"
+    [ -r "$pdir/health" ] && IFS= read -r chip_health < "$pdir/health"
+  fi
+fi
+printf 'TYPE=%s\n' "$chip_type"
+printf 'NAME=%s\n' "$chip_name"
+printf 'LIFE=%s\n' "$chip_life"
+printf 'EOL=%s\n' "$chip_eol"
+printf 'HEALTH=%s\n' "$chip_health"
+printf 'STATE=%s\n' "$chip_state"
 echo '@@CL:BLKID@@'
 if [ -n "$BLKID_CMD" ] && [ -n "$UNIQUE" ]; then
   if [ -n "$TIMEOUT_CMD" ]; then
@@ -251,9 +446,19 @@ if [ -n "$BLKID_CMD" ] && [ -n "$UNIQUE" ]; then
     $BLKID_CMD $UNIQUE 2>/dev/null || true
   fi
 fi
+echo '@@CL:BACKUPS@@'
+for f in __BACKUP_DIR__/*.img; do
+  [ -e "$f" ] || continue
+  printf 'B|%s\n' "${f##*/}"
+done
 echo '@@CL:END@@'
 exit 0
 ''';
+
+  static final String partitions = _partitionsTemplate.replaceAll(
+    '__BACKUP_DIR__',
+    shellQuote(backupDirectory),
+  );
 
   /// Used by [BackupTask.cancel]. `__PIDFILE__` is replaced with a
   /// shell-quoted PID file path. The cmdline guard avoids killing an unrelated

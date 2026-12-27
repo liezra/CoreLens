@@ -1,5 +1,6 @@
 import 'package:corelens/models/app_section.dart';
 import 'package:corelens/models/root_grant.dart';
+import 'package:corelens/models/storage_chip.dart';
 import 'package:corelens/services/app_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -96,6 +97,19 @@ void main() {
     expect(fake.partitionCalls, 1);
     expect(controller.partitions.value, hasLength(40));
     expect(controller.partitions.error, isNull);
+    expect(controller.storageChip?.type, StorageChipType.ufs);
+    expect(controller.storageChip?.title, 'KLUED4G1GE-B0B1');
+    final system = controller.partitions.value!.firstWhere(
+      (partition) => partition.name == 'system',
+    );
+    final boot = controller.partitions.value!.firstWhere(
+      (partition) => partition.name == 'boot_a',
+    );
+    expect(controller.backupCountFor(system), 2);
+    expect(controller.isBackedUp(system), isTrue);
+    expect(controller.isBackedUp(boot), isFalse);
+    controller.markBackupCompleted(boot);
+    expect(controller.backupCountFor(boot), 1);
 
     await controller.ensurePartitionsLoaded();
     controller.activateSection(AppSection.overview);

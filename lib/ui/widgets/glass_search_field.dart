@@ -46,7 +46,11 @@ class GlassSearchField extends StatelessWidget {
                   autofocus: autofocus,
                   textInputAction: textInputAction,
                   autocorrect: false,
-                  enableSuggestions: false,
+                  // Android maps `enableSuggestions: false` to the visible
+                  // password variation, which some OEM keyboards (including
+                  // MIUI/HyperOS) treat as a secure keyboard. Keep
+                  // suggestions enabled so the normal IME is used.
+                  enableSuggestions: true,
                   style: TextStyle(
                     color: p.textPrimary,
                     fontSize: 14,

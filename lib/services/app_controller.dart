@@ -7,6 +7,7 @@ import '../models/kernel_config.dart';
 import '../models/partition_info.dart';
 import '../models/root_grant.dart';
 import '../models/section_state.dart';
+import '../models/storage_chip.dart';
 import '../models/system_report.dart';
 import 'backup_service.dart';
 import 'cpu_direct_reader.dart';
@@ -50,6 +51,7 @@ class AppController extends ChangeNotifier {
       const SectionState<KernelConfigResult>();
   SectionState<List<PartitionInfo>> partitions =
       const SectionState<List<PartitionInfo>>();
+  StorageChipInfo? storageChip;
 
   AppSection _activeSection = AppSection.overview;
   bool _initialized = false;
@@ -61,6 +63,7 @@ class AppController extends ChangeNotifier {
   Future<void>? _configInFlight;
   bool _partitionsRequested = false;
   Future<void>? _partitionsInFlight;
+  Map<String, int> _backupCounts = const <String, int>{};
 
   AppSection get activeSection => _activeSection;
 
@@ -169,10 +172,30 @@ class AppController extends ChangeNotifier {
   void _resetLazySections() {
     kernelConfig = const SectionState<KernelConfigResult>();
     partitions = const SectionState<List<PartitionInfo>>();
+    storageChip = null;
+    _backupCounts = const <String, int>{};
     _configRequested = false;
     _configInFlight = null;
     _partitionsRequested = false;
     _partitionsInFlight = null;
+  }
+
+  /// Number of backup images currently found for [partition].
+  int backupCountFor(PartitionInfo partition) {
+    return _backupCounts[BackupService.sanitizeName(partition.name)] ?? 0;
+  }
+
+  bool isBackedUp(PartitionInfo partition) => backupCountFor(partition) > 0;
+
+  /// Called by the partition sheet after a verified backup image was written.
+  void markBackupCompleted(PartitionInfo partition) {
+    if (_disposed) return;
+    final key = BackupService.sanitizeName(partition.name);
+    _backupCounts = <String, int>{
+      ..._backupCounts,
+      key: (_backupCounts[key] ?? 0) + 1,
+    };
+    _notify();
   }
 
   /// Loads the kernel config once, when the config screen is first opened.
@@ -298,6 +321,8 @@ class AppController extends ChangeNotifier {
       partitions = SectionState<List<PartitionInfo>>(
         value: PartitionParser.parse(output),
       );
+      storageChip = PartitionParser.parseStorageChip(output);
+      _backupCounts = BackupService.parseBackupCounts(output);
     } catch (error) {
       if (_disposed) return;
       partitions = SectionState<List<PartitionInfo>>(

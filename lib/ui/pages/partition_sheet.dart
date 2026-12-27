@@ -145,6 +145,9 @@ class _PartitionSheetState extends State<PartitionSheet> {
     final subscription = _progressSub;
     _progressSub = null;
     if (subscription != null) unawaited(subscription.cancel());
+    if (result.success) {
+      widget.controller.markBackupCompleted(_partition);
+    }
     setState(() {
       _task = null;
       _running = false;

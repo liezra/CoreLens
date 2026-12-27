@@ -44,6 +44,10 @@ void main() {
     () {
       final script = ShellCommands.partitions;
       expect(script, contains('@@CL:BLKID@@'));
+      expect(script, contains('@@CL:STORAGE@@'));
+      expect(script, contains('@@CL:BACKUPS@@'));
+      expect(script, contains(shellQuote(ShellCommands.backupDirectory)));
+      expect(script, isNot(contains('__BACKUP_DIR__')));
       expect(script, contains('TIMEOUT_CMD'));
       // The primary df invocation goes through the bounded external command
       // wrapper; attribute reads use shell builtins, not `cat`.

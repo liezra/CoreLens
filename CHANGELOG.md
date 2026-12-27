@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.0.4] - 2026-12-27
+
+### Added
+
+- **Backed-up filter and markers** — the partition scan now lists
+  `CoreLens_<partition>_<timestamp>.img` files in
+  `Download/CoreLens/Backups`, counts them per partition, and exposes a
+  **已备份** filter chip, a summary count and per-card backup tags. A verified
+  backup immediately increments the count without leaving the page.
+- **UFS / eMMC detection and storage chip health** — resolves the primary
+  flash device from `by-name/userdata` (following device-mapper slaves),
+  classifies it as UFS or eMMC, reads the chip model, and shows health data:
+  UFS `health_descriptor` or legacy health files, eMMC `life_time` /
+  `pre_eol_info`, and device state. The card displays lifespan estimates,
+  pre-EOL state and an overall health badge, or an explicit “无数据” message
+  when the kernel exposes nothing.
+- **Normal IME for search** — enabled input suggestions on the shared search
+  field. Android maps `enableSuggestions: false` to the visible-password text
+  variation, which MIUI/HyperOS and other OEM keyboards can treat as a secure
+  keyboard; the kernel-config and partition search fields now open the normal
+  keyboard.
+
+### Fixed
+
+- The partition filter row now wraps instead of hiding the last chip off
+  screen, keeping all five filters (including the new 已备份 option) visible.
+
+### Tests
+
+- 67 tests now cover the storage-chip parser, UFS/eMMC/no-data states, backup
+  filename counting, the backed-up filter and card tags, the storage chip
+  card, and the normal-keyboard input flags. 14 screenshots were regenerated,
+  including a filtered backed-up view.
+
 ## [1.0.3] - 2026-12-26
 
 ### Fixed

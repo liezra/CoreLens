@@ -1,4 +1,5 @@
 import 'package:corelens/models/partition_info.dart';
+import 'package:corelens/models/storage_chip.dart';
 import 'package:corelens/services/partition_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -236,6 +237,63 @@ E|L|data|/dev/block/mapper/data|/dev/block/dm-1
 ''';
     final parsed = PartitionParser.parse(raw);
     expect(parsed.map((p) => p.name).toSet(), <String>{'data·raw', 'data·dm'});
+  });
+
+  test('parses UFS storage chip type, model and health', () {
+    final chip = fixtureStorageChip();
+    expect(chip, isNotNull);
+    expect(chip!.type, StorageChipType.ufs);
+    expect(chip.typeLabel, 'UFS');
+    expect(chip.title, 'KLUED4G1GE-B0B1');
+    expect(chip.hasHealthData, isTrue);
+    expect(chip.lifeLabel, 'A 0%–10% · B 10%–20%');
+    expect(chip.preEolLabel, '正常（0x01）');
+    expect(chip.health, PartitionHealth.good);
+    expect(chip.healthLabel, '正常');
+    expect(chip.healthNote, contains('UFS 寿命预警'));
+  });
+
+  test('parses eMMC health and reports when kernel exposes no data', () {
+    const emmcRaw = '''
+@@CL:MOUNTS@@
+@@CL:DF@@
+@@CL:ENTRIES@@
+@@CL:FILES@@
+@@CL:STORAGE@@
+TYPE=emmc
+NAME=8GTF4R
+LIFE=0x0B 0x02
+EOL=0x02
+STATE=
+@@CL:END@@
+''';
+    final emmc = PartitionParser.parseStorageChip(emmcRaw);
+    expect(emmc, isNotNull);
+    expect(emmc!.type, StorageChipType.emmc);
+    expect(emmc.title, '8GTF4R');
+    expect(emmc.health, PartitionHealth.warning);
+    expect(emmc.healthLabel, '注意');
+
+    const unknownRaw = '''
+@@CL:MOUNTS@@
+@@CL:DF@@
+@@CL:ENTRIES@@
+@@CL:FILES@@
+@@CL:STORAGE@@
+TYPE=unknown
+NAME=
+LIFE=0x00
+EOL=0x00
+STATE=
+@@CL:END@@
+''';
+    final unknown = PartitionParser.parseStorageChip(unknownRaw);
+    expect(unknown, isNotNull);
+    expect(unknown!.type, StorageChipType.unknown);
+    expect(unknown.hasHealthData, isFalse);
+    expect(unknown.healthLabel, '无数据');
+    expect(unknown.healthNote, contains('未暴露'));
+    expect(PartitionParser.parseStorageChip('@@CL:FILES@@\n'), isNull);
   });
 
   test('rejects incomplete partition output', () {

@@ -283,6 +283,28 @@ void main() {
     await _tapNav(tester, 'partitions');
     await _capture(tester, app.key, '07_partitions.png');
 
+    final backedFilter = find.byKey(
+      const ValueKey<String>('partitions-filter-backedUp'),
+    );
+    await tester.ensureVisible(backedFilter);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.tap(backedFilter);
+    await tester.pump(const Duration(milliseconds: 260));
+    await _settle(tester, count: 9);
+    await tester.drag(
+      find.byKey(const ValueKey<String>('partitions-list')),
+      const Offset(0, -70),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await _capture(tester, app.key, '07b_partitions_backed_up.png');
+    final allFilter = find.byKey(
+      const ValueKey<String>('partitions-filter-all'),
+    );
+    await tester.ensureVisible(allFilter);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(allFilter);
+    await tester.pump(const Duration(milliseconds: 200));
+
     final field = find.byType(TextField);
     await tester.ensureVisible(field);
     await tester.pump(const Duration(milliseconds: 150));

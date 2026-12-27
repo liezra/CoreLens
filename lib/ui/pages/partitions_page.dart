@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/formatters.dart';
 import '../../models/partition_info.dart';
+import '../../models/storage_chip.dart';
 import '../../services/app_controller.dart';
 import '../../theme.dart';
 import '../widgets/animations.dart';
@@ -11,7 +12,7 @@ import '../widgets/glass.dart';
 import '../widgets/glass_search_field.dart';
 import 'partition_sheet.dart';
 
-enum _PartitionFilter { all, mounted, physical, logical }
+enum _PartitionFilter { all, mounted, backedUp, physical, logical }
 
 class PartitionsPage extends StatefulWidget {
   const PartitionsPage({super.key, required this.controller});
@@ -54,12 +55,14 @@ class _PartitionsPageState extends State<PartitionsPage>
     });
   }
 
-  bool _matchesFilter(PartitionInfo item) {
+  bool _matchesFilter(PartitionInfo item, AppController controller) {
     switch (_filter) {
       case _PartitionFilter.all:
         return true;
       case _PartitionFilter.mounted:
         return item.mounted;
+      case _PartitionFilter.backedUp:
+        return controller.isBackedUp(item);
       case _PartitionFilter.physical:
         return item.kind == PartitionKind.physical;
       case _PartitionFilter.logical:
@@ -109,9 +112,12 @@ class _PartitionsPageState extends State<PartitionsPage>
         }
 
         final filtered = all
-            .where((item) => _matchesFilter(item) && _matchesQuery(item))
+            .where(
+              (item) => _matchesFilter(item, controller) && _matchesQuery(item),
+            )
             .toList(growable: false);
         final mounted = all.where((item) => item.mounted).length;
+        final backedUp = all.where(controller.isBackedUp).length;
         final physical = all
             .where((item) => item.kind == PartitionKind.physical)
             .length;
@@ -120,6 +126,7 @@ class _PartitionsPageState extends State<PartitionsPage>
         final filters = <_FilterSpec>[
           _FilterSpec(_PartitionFilter.all, '全部', all.length),
           _FilterSpec(_PartitionFilter.mounted, '已挂载', mounted),
+          _FilterSpec(_PartitionFilter.backedUp, '已备份', backedUp),
           _FilterSpec(_PartitionFilter.physical, '物理', physical),
           _FilterSpec(_PartitionFilter.logical, '逻辑', logical),
         ];
@@ -142,12 +149,20 @@ class _PartitionsPageState extends State<PartitionsPage>
             ],
             Reveal.staggered(
               0,
-              _PartitionSummaryCard(partitions: all),
+              _PartitionSummaryCard(partitions: all, backedUp: backedUp),
               key: const ValueKey<String>('partitions-summary'),
             ),
+            if (controller.storageChip != null) ...<Widget>[
+              const SizedBox(height: 14),
+              Reveal.staggered(
+                1,
+                _StorageChipCard(chip: controller.storageChip!),
+                key: const ValueKey<String>('partitions-storage-chip'),
+              ),
+            ],
             const SizedBox(height: 14),
             Reveal.staggered(
-              1,
+              2,
               GlassSearchField(
                 controller: _searchController,
                 hintText: '搜索分区…',
@@ -157,28 +172,22 @@ class _PartitionsPageState extends State<PartitionsPage>
               key: const ValueKey<String>('partitions-search'),
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              height: 34,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    for (var i = 0; i < filters.length; i++) ...<Widget>[
-                      if (i > 0) const SizedBox(width: 8),
-                      _PartitionFilterChip(
-                        key: ValueKey<String>(
-                          'partitions-filter-${filters[i].filter.name}',
-                        ),
-                        spec: filters[i],
-                        selected: filters[i].filter == _filter,
-                        onTap: () {
-                          setState(() => _filter = filters[i].filter);
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final spec in filters)
+                  _PartitionFilterChip(
+                    key: ValueKey<String>(
+                      'partitions-filter-${spec.filter.name}',
+                    ),
+                    spec: spec,
+                    selected: spec.filter == _filter,
+                    onTap: () {
+                      setState(() => _filter = spec.filter);
+                    },
+                  ),
+              ],
             ),
             const SizedBox(height: 11),
             Padding(
@@ -227,6 +236,7 @@ class _PartitionsPageState extends State<PartitionsPage>
                         'partition-card-${filtered[i].kind.name}-${filtered[i].devicePath}',
                       ),
                       partition: filtered[i],
+                      backupCount: controller.backupCountFor(filtered[i]),
                       onTap: () {
                         showPartitionSheet(
                           context,
@@ -254,9 +264,13 @@ class _FilterSpec {
 }
 
 class _PartitionSummaryCard extends StatelessWidget {
-  const _PartitionSummaryCard({required this.partitions});
+  const _PartitionSummaryCard({
+    required this.partitions,
+    required this.backedUp,
+  });
 
   final List<PartitionInfo> partitions;
+  final int backedUp;
 
   @override
   Widget build(BuildContext context) {
@@ -341,6 +355,7 @@ class _PartitionSummaryCard extends StatelessWidget {
                 runSpacing: 7,
                 children: <Widget>[
                   MetaChip(label: '$mounted 已挂载', icon: Icons.link_rounded),
+                  MetaChip(label: '$backedUp 已备份', icon: Icons.backup_rounded),
                   MetaChip(
                     label: '$physical 物理分区',
                     icon: Icons.sd_storage_rounded,
@@ -433,14 +448,144 @@ class _PartitionFilterChip extends StatelessWidget {
   }
 }
 
+class _StorageChipCard extends StatelessWidget {
+  const _StorageChipCard({required this.chip});
+
+  final StorageChipInfo chip;
+
+  IconData _healthIcon(PartitionHealth health) {
+    switch (health) {
+      case PartitionHealth.good:
+        return Icons.check_circle_rounded;
+      case PartitionHealth.warning:
+        return Icons.warning_amber_rounded;
+      case PartitionHealth.critical:
+        return Icons.error_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = CorePalette.of(context);
+    final tone = chip.hasHealthData
+        ? healthColor(p, chip.health)
+        : p.textSecondary;
+    final healthIcon = chip.hasHealthData
+        ? _healthIcon(chip.health)
+        : Icons.help_outline_rounded;
+    final isUfs = chip.type == StorageChipType.ufs;
+
+    return GlassCard(
+      radius: 26,
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+      semanticLabel: '存储芯片 ${chip.typeLabel} ${chip.title} ${chip.healthLabel}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              IconOrb(
+                icon: isUfs ? Icons.memory_rounded : Icons.sd_storage_rounded,
+                size: 42,
+                color: isUfs ? p.accent : p.accentAlt,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '存储芯片',
+                      style: CoreType.caption(p)
+                          .copyWith(fontSize: 10.5, letterSpacing: 0.5),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      chip.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoreType.cardTitle(p).copyWith(
+                        fontSize: 16.5,
+                        letterSpacing: -0.2,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${chip.typeLabel} · ${chip.type.description}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoreType.caption(p).copyWith(fontSize: 10.8),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusBadge(
+                label: chip.healthLabel,
+                color: tone,
+                icon: healthIcon,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!chip.hasHealthData)
+            Text(
+              chip.healthNote,
+              style: CoreType.caption(p).copyWith(fontSize: 11.2, height: 1.35),
+            )
+          else ...<Widget>[
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: <Widget>[
+                if (chip.lifeLabel.isNotEmpty)
+                  MetaChip(
+                    label: '寿命 ${chip.lifeLabel}',
+                    icon: Icons.hourglass_bottom_rounded,
+                  ),
+                if (chip.preEolLabel.isNotEmpty)
+                  MetaChip(
+                    label: 'EOL ${chip.preEolLabel}',
+                    icon: Icons.flag_rounded,
+                  ),
+                if (chip.deviceHealthLabel.isNotEmpty)
+                  MetaChip(
+                    label: '健康 ${chip.deviceHealthLabel}',
+                    icon: Icons.favorite_rounded,
+                  ),
+                if (chip.deviceStateLabel.isNotEmpty)
+                  MetaChip(
+                    label: '状态 ${chip.deviceStateLabel}',
+                    icon: Icons.sensors_rounded,
+                  ),
+              ],
+            ),
+            if (chip.health != PartitionHealth.good) ...<Widget>[
+              const SizedBox(height: 9),
+              Text(
+                chip.healthNote,
+                style: CoreType.caption(p)
+                    .copyWith(fontSize: 11.2, height: 1.35),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _PartitionCard extends StatelessWidget {
   const _PartitionCard({
     super.key,
     required this.partition,
+    required this.backupCount,
     required this.onTap,
   });
 
   final PartitionInfo partition;
+  final int backupCount;
   final VoidCallback onTap;
 
   IconData _healthIcon(PartitionHealth health) {
@@ -518,6 +663,7 @@ class _PartitionCard extends StatelessWidget {
                   runSpacing: 5,
                   children: <Widget>[
                     _PartitionTag(label: item.fsTypeLabel, accent: true),
+                    if (backupCount > 0) _BackupTag(count: backupCount),
                     _PartitionTag(label: item.kind.shortLabel),
                     _PartitionTag(
                       label: item.mounted ? item.mountPoint : '未挂载',
@@ -559,6 +705,43 @@ class _PartitionCard extends StatelessWidget {
                     style: CoreType.caption(p).copyWith(fontSize: 10.8),
                   ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackupTag extends StatelessWidget {
+  const _BackupTag({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = CorePalette.of(context);
+    final label = count > 1 ? '已备份 ×$count' : '已备份';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3),
+      decoration: BoxDecoration(
+        color: p.good.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: p.good.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.check_circle_rounded, size: 10.5, color: p.good),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+              color: p.good,
+              fontSize: 10.2,
+              fontWeight: FontWeight.w700,
+              height: 1.15,
+              letterSpacing: 0.05,
             ),
           ),
         ],

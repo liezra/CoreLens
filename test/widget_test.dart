@@ -213,6 +213,9 @@ void main() {
     expect(fake.kernelConfigCalls, 1);
     final field = find.byType(TextField);
     expect(field, findsOneWidget);
+    final searchField = tester.widget<TextField>(field);
+    expect(searchField.enableSuggestions, isTrue);
+    expect(searchField.obscureText, isFalse);
 
     await tester.enterText(field, 'SUSFS');
     await tester.pump(const Duration(milliseconds: 120));
@@ -298,6 +301,9 @@ void main() {
     final field = find.byType(TextField);
     await tester.ensureVisible(field);
     await tester.pump(const Duration(milliseconds: 120));
+    final textField = tester.widget<TextField>(field);
+    expect(textField.enableSuggestions, isTrue);
+    expect(textField.obscureText, isFalse);
     await tester.enterText(field, 'userdata');
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('显示 1 / 40 个分区'), findsOneWidget);
@@ -328,6 +334,68 @@ void main() {
     await _switchTab(tester, 'overview');
     await _switchTab(tester, 'partitions');
     expect(fake.partitionCalls, 1);
+
+    await _disposeApp(tester);
+  });
+
+  testWidgets('partitions show storage chip and backed-up filter', (
+    tester,
+  ) async {
+    final fake = FakeRootBackend();
+    await _pumpApp(tester, fake);
+    await _switchTab(tester, 'partitions');
+
+    final chipCard = find.byKey(
+      const ValueKey<String>('partitions-storage-chip'),
+    );
+    expect(chipCard, findsOneWidget);
+    expect(
+      find.descendant(of: chipCard, matching: find.text('存储芯片')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: chipCard, matching: find.text('KLUED4G1GE-B0B1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: chipCard, matching: find.textContaining('UFS ·')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: chipCard, matching: find.text('正常')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: chipCard,
+        matching: find.textContaining('寿命 A 0%–10% · B 10%–20%'),
+      ),
+      findsOneWidget,
+    );
+
+    final backedFilter = find.byKey(
+      const ValueKey<String>('partitions-filter-backedUp'),
+    );
+    await tester.ensureVisible(backedFilter);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(backedFilter);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('显示 2 / 40 个分区'), findsOneWidget);
+
+    final systemCard = find.byKey(
+      const ValueKey<String>('partition-card-logical-/dev/block/dm-0'),
+    );
+    expect(systemCard, findsOneWidget);
+    expect(
+      find.descendant(of: systemCard, matching: find.text('已备份 ×2')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(
+        const ValueKey<String>('partition-card-physical-/dev/block/sda3'),
+      ),
+      findsOneWidget,
+    );
 
     await _disposeApp(tester);
   });
@@ -382,6 +450,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('健康评估'), findsNothing);
     expect(closeIcon, findsNothing);
+    expect(
+      find.descendant(of: bootCard, matching: find.text('已备份')),
+      findsOneWidget,
+    );
 
     await _disposeApp(tester);
   });

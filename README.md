@@ -41,9 +41,10 @@
 | **内核编译配置** | 首次进入配置搜索时读取一次并缓存。解析 `/proc/config.gz`（并尝试 `/boot/config-*`、`/proc/config`），显示编译时 CONFIG 的「内置 / 模块 / 已设置 / 未启用」状态；支持实时搜索与「全部 / 已启用 / 未启用」筛选，点按配置项复制名称。 |
 | **Android 与设备** | Android 版本、API 级别、安全补丁、HyperOS 版本号（如 `HyperOS 4.0 · OS4.0.100.1.XFRCNXM`）、构建指纹；设备市场名称、型号、设备代号、平台代号、品牌、制造商、产品名称、硬件平台。 |
 | **启动与安全** | `ro.boot.verifiedbootstate`、Bootloader 锁定状态、`vbmeta.device_state`、`dm-verity` 模式。 |
-| **分区** | 首次进入分区标签页时扫描一次并缓存。枚举 `by-name` 物理分区与 `device-mapper` 逻辑分区；按真实设备节点去重并优先使用 mapper 名称；补充已挂载但不在 mapper 中的 dm 设备；显示文件系统、物理/逻辑、挂载点、大小、已用/可用、只读属性、挂载选项与设备节点。 |
+| **分区** | 首次进入分区标签页时扫描一次并缓存。枚举 `by-name` 物理分区与 `device-mapper` 逻辑分区；按真实设备节点去重并优先使用 mapper 名称；补充已挂载但不在 mapper 中的 dm 设备；显示文件系统、物理/逻辑、挂载点、大小、已用/可用、只读属性、挂载选项与设备节点。扫描 `Download/CoreLens/Backups` 中的备份镜像，提供「已备份」筛选与卡片标签。 |
 | **分区健康** | 综合文件系统错误计数（ext4 `errors_count`）、eMMC `life_time` / `pre_eol_info`、存储控制器健康与状态属性（内核暴露时）以及挂载/只读信息，给出「正常 / 注意 / 异常」与说明。 |
-| **分区备份** | 点按任意分区，底部面板显示详情与「开始备份」；通过 `su` + `dd` 将整个分区备份为原始 `.img` 到 `Download/CoreLens/Backups/`。包含剩余空间预检（额外预留 32 MB）、实时进度/速度/耗时、取消、`dd` 退出码检查、精确大小校验、失败/取消时清理不完整文件。 |
+| **存储芯片** | 从 `by-name/userdata` 解析主存储设备（包括 device-mapper slave 链），按 `mmcblk*` → eMMC、`sd*` → UFS 判断类型，并用 `mmc_host` / `ufshcd` 属性兜底。显示芯片型号、UFS/eMMC 类型与健康徽标，以及内核暴露的寿命估算（UFS `health_descriptor` / legacy health、eMMC `life_time`）、EOL 和设备状态；未暴露时明确显示「无数据」。 |
+| **分区备份** | 点按任意分区，底部面板显示详情与「开始备份」；通过 `su` + `dd` 将整个分区备份为原始 `.img` 到 `Download/CoreLens/Backups/`。包含剩余空间预检（额外预留 32 MB）、实时进度/速度/耗时、取消、`dd` 退出码检查、精确大小校验、失败/取消时清理不完整文件。备份成功后立即更新该分区的「已备份」标记与数量。 |
 | **HyperOS 4 柔光玻璃 UI** | 静态柔光极光、低不透明度半透明渐变卡片、棱镜色渐变描边；主界面卡片不再使用实时模糊、投影或斜向高光条，仅弹窗与 Dock 保留局部模糊。底部是 Miuix `GlassNavigationBar` 风格的 54 dp 透明玻璃胶囊 Dock：左右 24 dp 边距、滑动选中指示器、25 dp 图标，保留仅图标无文字标签的紧凑布局；胶囊使用较低的填充不透明度与真实背景模糊。Root 申请页保留镜头动画；数值、占用环和趋势线有短促平滑过渡，错峰入场和按压缩放反馈保留。自动跟随系统深色模式。 |
 | **隐私** | Release APK **没有 `INTERNET` 权限**，无统计、广告、崩溃上报或网络代码；不申请存储权限，所有数据只在本机处理。CPU 采样优先由应用进程直接读取 procfs/sysfs，其余系统读取与备份写入通过本机 Root shell 完成。 |
 
@@ -59,7 +60,7 @@
   <tr>
     <td align="center"><img src="docs/screenshots/04_kernel.png" width="220" alt="内核" /><br/><sub>内核版本 / 编译信息</sub></td>
     <td align="center"><img src="docs/screenshots/06_device.png" width="220" alt="设备" /><br/><sub>设备型号、代号与系统</sub></td>
-    <td align="center"><img src="docs/screenshots/07_partitions.png" width="220" alt="分区" /><br/><sub>全部分区与占用</sub></td>
+    <td align="center"><img src="docs/screenshots/07_partitions.png" width="220" alt="分区" /><br/><sub>全部分区、存储芯片与已备份筛选</sub></td>
     <td align="center"><img src="docs/screenshots/08_partition_sheet.png" width="220" alt="分区详情" /><br/><sub>分区详情、健康评估与备份</sub></td>
   </tr>
   <tr>
@@ -69,7 +70,7 @@
   </tr>
 </table>
 
-更多截图（包含 `06b_device_details.png`、`06_device.png` 等）位于
+更多截图（包含 `06b_device_details.png`、`07b_partitions_backed_up.png` 等）位于
 [`docs/screenshots`](docs/screenshots)。
 
 所有主界面截图底部都可见新的 Miuix 风格 Dock：54 dp 玻璃胶囊、无文字标签，
@@ -81,14 +82,14 @@
 
 | 资产 | 适用设备 |
 | --- | --- |
-| `CoreLens-1.0.3-arm64-v8a.apk` | **推荐**。绝大多数 HyperOS 4 / 现代 Android 手机（`arm64-v8a`），体积更小。 |
-| `CoreLens-1.0.3-universal.apk` | 同时包含 `arm64-v8a`、`armeabi-v7a`、`x86_64`，兼容性最好。 |
+| `CoreLens-1.0.4-arm64-v8a.apk` | **推荐**。绝大多数 HyperOS 4 / 现代 Android 手机（`arm64-v8a`），体积更小。 |
+| `CoreLens-1.0.4-universal.apk` | 同时包含 `arm64-v8a`、`armeabi-v7a`、`x86_64`，兼容性最好。 |
 
-**v1.0.3 SHA-256**
+**v1.0.4 SHA-256**
 
 ```text
-fd57cfdc16049e20c70d0ae2b8a0338530905b9bc3ede77d1cf7e66002c9040f  CoreLens-1.0.3-arm64-v8a.apk
-cb3d97e83a836d4913cc72be374bb491a0bf9d163671b7e63be72e9213461a46  CoreLens-1.0.3-universal.apk
+90cc2a9986d0e086c0c6ae5c508ec813d9fac49ee0e8eccbdf760c66dbae04f6  CoreLens-1.0.4-arm64-v8a.apk
+a75019a1d1bf02d582cb0bcfa6e63f770a4ebe5da5b2eab80052d330f540e865  CoreLens-1.0.4-universal.apk
 ```
 
 发布签名证书 SHA-256：`85:56:60:84:65:6D:30:B4:92:D4:8F:30:77:5F:53:DB:58:60:51:02:D2:C5:92:8A:85:1F:EB:E8:43:A4:F9:B2`。
@@ -117,15 +118,17 @@ APK 使用发布密钥签名；仓库不包含该密钥。
 ### 内核与 config
 - 底部导航选择「内核」。顶部卡片显示版本，向下滚动可见「编译信息」与原始 `/proc/version`（可展开）。
 - 在「编译信息」下方点击「搜索内核编译配置…」进入全屏配置页；首次进入时读取配置，之后本次会话内复用缓存。输入关键词（如 `SUSFS`、`KSU`、`BPF`）即可实时过滤。
+- 内核配置与分区搜索框均使用普通输入法键盘（启用输入建议，不设置密码输入类型），避免部分 HyperOS / OEM 键盘把搜索框误判为安全键盘。
 - 配置来源：优先 `/proc/config.gz`；若内核未启用 `CONFIG_IKCONFIG_PROC` 而不可用，会明确提示，并尝试 `/boot/config-*` 与 `/proc/config`。
 - 点按任意配置行可复制 `CONFIG_*` 名称。
 
 ### 分区与备份
-- 底部导航选择「分区」；首次进入时扫描分区并缓存。可按名称、文件系统、挂载点搜索，并按「全部 / 已挂载 / 物理 / 逻辑」筛选。
+- 底部导航选择「分区」；首次进入时扫描分区并缓存。可按名称、文件系统、挂载点搜索，并按「全部 / 已挂载 / 已备份 / 物理 / 逻辑」筛选。
+- 页面顶部显示存储芯片卡片：UFS/eMMC 类型判断、芯片型号、健康状态，以及内核暴露的寿命估算、EOL 与设备状态。
 - 点按分区卡片打开底部面板，查看占用、健康评估、文件系统、类型、设备节点、挂载选项等。
 - 「开始备份」会检查剩余空间并写入：
   `/storage/emulated/0/Download/CoreLens/Backups/CoreLens_<分区名>_<时间戳>.img`
-- 备份过程可取消；完成后会校验镜像字节数与分区大小一致，并显示保存路径。
+- 备份过程可取消；完成后会校验镜像字节数与分区大小一致，并显示保存路径。该分区会立即显示「已备份」标记；切换标签页不会丢失，重新扫描会以备份目录中的实际文件为准。
 - **大分区需要同等可用空间**：例如 238 GB 的 `userdata` 需要约 238 GB + 32 MB 的空闲空间，通常无法写回同一台手机；`super` 等大分区也可能如此。此时应用会拒绝开始并说明所需空间。请改用外部存储/电脑方案或先清理空间。
 - 已挂载分区属于**热备份**，镜像可能包含尚未落盘的数据；应用只负责生成原始镜像，**不提供恢复功能**，写回需在 Recovery 或 Root 下自行完成。
 - 健康评估是尽力而为：许多内核不向用户态暴露 SMART/寿命信息；「正常」只表示在可观察信号中未发现异常，不等同于厂商诊断结论。
@@ -216,26 +219,29 @@ cp android/key.properties.example android/key.properties
 
 ## 验证与测试
 
-本仓库包含 **63 个自动化测试**（全部通过）以及一套视觉预览生成工具：
+本仓库包含 **67 个自动化测试**（全部通过）以及一套视觉预览生成工具：
 
 - **解析器与数据测试**：CPU `/proc/stat` 采样合并与离线核心、内核 config
   解析/搜索/不可用状态、系统属性/CPUINFO/内核版本解析、分区列表/健康评估/
-  重复项/合成 dm 设备、批量 `blkid` 文件系统类型合并、格式化与 CPU Part 映射。
+  重复项/合成 dm 设备、批量 `blkid` 文件系统类型合并、UFS/eMMC 存储芯片与
+  健康数据解析、备份文件名计数、格式化与 CPU Part 映射。
 - **Shell 脚本语法测试**：Root 授权、系统信息、CPU 采样、内核配置、分区枚举
   与备份取消脚本均用 `sh -n` 校验；分区扫描还检查批量 `blkid`、shell 内建读取
-  和外部命令超时约束，避免恢复为逐分区启动大量子进程。
+  和外部命令超时约束，避免恢复为逐分区启动大量子进程，并校验存储芯片探测
+  与备份目录清单输出。
 - **服务测试**：Root 后端、AppController 授权/拒绝重试/刷新、懒加载与一次性
   缓存、CPU 仅处理器页/前台采样、离开页面与后台静默暂停（保留最后读数）、
   当前页刷新、直接 CPU 读取优先与 `su` 回退、备份空间检查、成功/取消/失败、
-  大小不一致校验、清理不完整镜像、`dd` 退出码处理。
+  大小不一致校验、清理不完整镜像、`dd` 退出码处理、备份计数与已备份状态更新。
 - **Widget 测试**：启动授权流程、Root 信息面板、五个标签页、静态概览处理器卡、
   进入处理器页后才启动采样、内核 config 首次打开加载与搜索/筛选、核心详情、
-  分区首次扫描/搜索/筛选、完整的分区备份流程、Dock 图标的居中几何检查，
+  分区首次扫描/搜索/筛选、存储芯片卡片与「已备份」筛选/标签、搜索框的普通
+  键盘输入属性、完整的分区备份流程、Dock 图标的居中几何检查，
   以及最近任务/后台进入时的 CPU 静默暂停与恢复；并在 390 × 844 逻辑视口、
   无界面测试字体下检查溢出。
 - **视觉预览**：`tool/screenshots/screenshot_test.dart` 使用 Noto Sans SC /
   Noto Sans Mono / Material Icons 字体和演示数据生成 `docs/screenshots/*.png`
-  （8 组预览、12 张截图）。
+  （8 组预览、14 张截图）。
   参见 [tool/screenshots/README.md](tool/screenshots/README.md)。
 
 ```bash
@@ -250,11 +256,14 @@ python3 tool/branding/generate_dock_assets.py
 ### 已知限制（如实说明）
 
 - 当前开发环境没有可直接运行的 HyperOS 4 真机/模拟器，因此 **SukiSU 授权弹窗、
-  真实 `su` 调用、内核 sysfs 差异和实际分区备份未在真机上验证**。这些路径通过
-  确定性 Fake 后端、解析器夹具与 Shell 语法检查覆盖；不同设备的内核、SELinux
-  策略和 Root 管理器版本可能需要小幅适配。
+  真实 `su` 调用、内核 sysfs 差异、UFS/eMMC 芯片探测、普通键盘切换和实际分区
+  备份未在真机上验证**。这些路径通过确定性 Fake 后端、解析器夹具与 Shell 语法
+  检查覆盖；不同设备的内核、SELinux 策略和 Root 管理器版本可能需要小幅适配。
 - 内核未启用 `CONFIG_IKCONFIG_PROC` 且没有可读配置文件时，无法显示 CONFIG 列表；
   应用会明确提示而不是伪造数据。
+- 存储芯片类型依赖标准 sysfs 路径（`/sys/class/block`、`mmc_host`、
+  `ufshcd`、`health_descriptor` 等）；厂商改动这些路径时可能显示「未知」或
+  「无数据」，此时应用不会猜测健康结论。
 - 健康状态依赖内核暴露的错误计数/闪存寿命/存储健康属性；UFS 与部分 eMMC 设备
   可能只暴露很少信息。
 - 分区热备份不保证文件系统一致性；应用不提供恢复功能。
@@ -271,7 +280,7 @@ lib/
   app.dart                  MaterialApp、主题与控制器注入
   theme.dart                柔光玻璃调色板、字体层级、明暗主题
   core/                     格式化、CPU 核心名称映射、应用信息
-  models/                   系统报告、CPU 采样、内核配置、分区等不可变模型
+  models/                   系统报告、CPU 采样、内核配置、分区、存储芯片等不可变模型
   services/
     root_backend.dart       su 授权请求、命令执行、进程抽象
     shell_commands.dart     只读 Shell 脚本与备份终止脚本

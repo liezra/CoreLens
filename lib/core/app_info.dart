@@ -4,7 +4,7 @@ class AppInfo {
 
   static const String name = 'CoreLens';
   static const String tagline = '看见内核之下';
-  static const String version = '1.0.3';
-  static const String versionCode = '4';
+  static const String version = '1.0.4';
+  static const String versionCode = '5';
   static const String packageId = 'com.corelens.app';
 }

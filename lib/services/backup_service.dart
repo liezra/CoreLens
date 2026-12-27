@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../core/formatters.dart';
 import '../models/partition_info.dart';
 import 'root_backend.dart';
+import 'section_utils.dart';
 import 'shell_commands.dart';
 
 /// Result of checking whether a partition can be backed up right now.
@@ -188,7 +189,7 @@ class BackupTask {
         final message = actual == null
             ? '无法读取备份文件大小，已删除未完成的镜像。'
             : '镜像大小校验失败：期望 ${formatBytes(expected)}，'
-                '实际 ${formatBytes(actual)}。已删除不完整的镜像。';
+                  '实际 ${formatBytes(actual)}。已删除不完整的镜像。';
         _finish(
           BackupResult(
             success: false,
@@ -313,21 +314,22 @@ class BackupTask {
     }
     buffer.writeln('true');
     try {
-      await _backend.run(buffer.toString(), timeout: const Duration(seconds: 10));
+      await _backend.run(
+        buffer.toString(),
+        timeout: const Duration(seconds: 10),
+      );
     } catch (_) {
       // Cleanup is best effort.
     }
   }
 
   String _failureMessage(int exitCode) {
-    final detail = _output
-        .toString()
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    final detail = _output.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
     final base = 'dd 写入失败（退出码 $exitCode），已删除不完整的镜像。';
     if (detail.isEmpty) return base;
-    final clipped =
-        detail.length > 180 ? detail.substring(detail.length - 180) : detail;
+    final clipped = detail.length > 180
+        ? detail.substring(detail.length - 180)
+        : detail;
     return '$base $clipped';
   }
 
@@ -359,7 +361,6 @@ class BackupTask {
     if (matches.isEmpty) return null;
     return int.tryParse(matches.last.group(0)!);
   }
-
 }
 
 /// Handles raw GPT/block-device backups into the public Downloads folder.
@@ -368,8 +369,7 @@ class BackupService {
 
   final RootBackend _backend;
 
-  static const String destinationDir =
-      '/storage/emulated/0/Download/CoreLens/Backups';
+  static const String destinationDir = ShellCommands.backupDirectory;
   static const String pidFile = '/data/local/tmp/corelens_backup.pid';
   static const int reserveBytes = 32 * 1024 * 1024;
 
@@ -384,6 +384,35 @@ class BackupService {
   static String buildFileName(PartitionInfo partition, DateTime now) {
     return 'CoreLens_${sanitizeName(partition.name)}_'
         '${formatFileStamp(now)}.img';
+  }
+
+  static final RegExp _backupFilePattern = RegExp(
+    r'^CoreLens_(.+)_\d{8}-\d{6}-\d{3}\.img$',
+  );
+
+  /// Counts backup images per [sanitizeName] key from the `B|filename` lines
+  /// of the partition scan's `@@CL:BACKUPS@@` section.
+  static Map<String, int> parseBackupListing(String content) {
+    final counts = <String, int>{};
+    for (final rawLine in content.split('\n')) {
+      var line = rawLine.replaceAll('\r', '').trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('B|')) {
+        line = line.substring(2).trim();
+      }
+      line = line.split('/').last;
+      final match = _backupFilePattern.firstMatch(line);
+      if (match == null) continue;
+      final key = match.group(1);
+      if (key == null || key.isEmpty) continue;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /// Parses the whole partition scan output and extracts backup counts.
+  static Map<String, int> parseBackupCounts(String raw) {
+    return parseBackupListing(splitMarkedSections(raw)['BACKUPS'] ?? '');
   }
 
   Future<BackupPreparation> prepare(PartitionInfo partition) async {
@@ -443,9 +472,7 @@ class BackupService {
     }
 
     if (!dirOk) {
-      return notReady(
-        '无法创建备份目录。请确认 /storage/emulated/0 已挂载，且 Root 权限可写入存储。',
-      );
+      return notReady('无法创建备份目录。请确认 /storage/emulated/0 已挂载，且 Root 权限可写入存储。');
     }
     if (!sourceOk) {
       return notReady('无法读取该分区的块设备节点：${partition.devicePath}');
